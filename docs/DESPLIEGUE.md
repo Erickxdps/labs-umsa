@@ -219,20 +219,19 @@ Estos pasos se realizan **una sola vez** después de la primera instalación, de
        --gestion-anterior "I/2026" --inicio-anterior AAAA-MM-DD --fin-anterior AAAA-MM-DD
    ```
 
-   Aplicando las fechas oficiales del calendario académico UMSA 2026 (Res. H.C.U. N.º 500/2025) y la capacidad provisional de 55 estudiantes (anotada como pendiente de confirmar), ejecute:
+   Aplicando las fechas oficiales del calendario académico UMSA 2026 (Res. H.C.U. N.º 500/2025) ejecute:
 
    ```bash
    sudo -u labsapp /opt/labs-umsa/.venv/bin/python /opt/labs-umsa/scripts/cargar_reales.py \
        --gestion "II/2026" --inicio 2026-08-03 --fin 2026-12-18 \
-       --gestion-anterior "I/2026" --inicio-anterior 2026-02-02 --fin-anterior 2026-06-20 \
-       --capacidad-provisional 55
+       --gestion-anterior "I/2026" --inicio-anterior 2026-02-02 --fin-anterior 2026-06-20
    ```
 
    Al finalizar, el script informará la carga de:
-   - **8 laboratorios:** `LASIN 1`, `LASIN 2`, `LASIN 3`, `P3-Lab1`, `P3-Lab2`, `P3-Lab3`, `P3-Lab4` y `P4-Lab1` (con capacidad provisional `55`).
+   - **8 laboratorios:** `LASIN 1`, `LASIN 2`, `LASIN 3`, `P3-Lab1`, `P3-Lab2`, `P3-Lab3`, `P3-Lab4` y `P4-Lab1` (capacidad: 70 puestos en las salas LASIN y 50 en las demás).
    - **23 docentes**, **20 materias** y **18 bloques de horario en laboratorio**.
    - **Gestiones:** `I/2026` (`02/02/2026` al `20/06/2026`) y `II/2026` (`03/08/2026` al `18/12/2026`, marcada como activa).
-   - **Cuentas de docente:** creadas automáticamente con el formato inicial del nombre + primer apellido (por ejemplo, `mmorales`) y contraseña inicial `labs2026`, la cual cada docente debe modificar desde la opción **Cambiar contraseña** (`/mi-cuenta`).
+   - **Cuentas de docente:** creadas automáticamente con el formato inicial del nombre + primer apellido (por ejemplo, `mmorales`) y una **contraseña aleatoria distinta para cada docente**, guardada en `/opt/labs-umsa/cuentas_docentes.csv` (permisos 600, nunca se sube al repositorio). Entregue a cada docente su contraseña; luego puede cambiarla en **Cambiar contraseña** (`/mi-cuenta`). Para ver el archivo: `sudo cat /opt/labs-umsa/cuentas_docentes.csv`.
 
 4. **Salga de la sesión SSH:**
 

@@ -12,8 +12,10 @@ Uso:
         [--gestion-anterior "I/2026" --inicio-anterior 2026-03-02 --fin-anterior 2026-07-18]
 """
 import argparse
+import csv
 import os
 import re
+import secrets
 import sys
 import unicodedata
 from datetime import date
@@ -31,6 +33,9 @@ ES_LAB = re.compile(r"^(P\d+-Lab\d+|LASIN \d+)$", re.I)
 TITULOS = ("Lic.", "Ing.", "M.Sc.", "Ph.D.")
 # Laboratorios confirmados por el usuario (2026-12-01) que no aparecen en el horario del SSA consultado
 LABS_CONFIRMADOS = ["P3-Lab2", "P3-Lab3"]
+# Capacidad indicada por el usuario (2026-12-01): salas LASIN 70 puestos, el resto 50
+def capacidad_de(codigo: str) -> int:
+    return 70 if codigo.upper().startswith("LASIN") else 50
 
 
 def sin_tildes(t: str) -> str:
@@ -72,7 +77,8 @@ def nombre_lab(codigo: str) -> str:
     return f"Laboratorio {m.group(2)} — Piso {m.group(1)}" if m else codigo
 
 
-def cargar(cx, gestiones: dict, clave_inicial: str, capacidad: int | None = None):
+def cargar(cx, gestiones: dict, clave_inicial: str | None = None):
+    """clave_inicial=None genera una contraseña aleatoria por docente (recomendado en producción)."""
     clases = leer_fuente()
     cur = cx.cursor()
 
@@ -91,18 +97,15 @@ def cargar(cx, gestiones: dict, clave_inicial: str, capacidad: int | None = None
     # Laboratorios: solo ambientes de laboratorio que aparecen en la fuente
     labs = sorted({a for c in clases for s in c["sesiones"] for a in s[3] if ES_LAB.match(a)}
                   | set(LABS_CONFIRMADOS))
-    nota = (f"Capacidad provisional ({capacidad}); pendiente de confirmar con el encargado."
-            if capacidad else None)
     lab_ids = {}
     for codigo in labs:
         piso = re.match(r"P(\d+)-", codigo)
         lab_ids[codigo] = cur.execute(
-            """INSERT INTO laboratorio (codigo, nombre, ubicacion, capacidad, descripcion) VALUES (%s,%s,%s,%s,%s)
-               ON CONFLICT (codigo) DO UPDATE SET nombre = EXCLUDED.nombre,
-                   capacidad = coalesce(laboratorio.capacidad, EXCLUDED.capacidad),
-                   descripcion = coalesce(laboratorio.descripcion, EXCLUDED.descripcion)
+            """INSERT INTO laboratorio (codigo, nombre, ubicacion, capacidad) VALUES (%s,%s,%s,%s)
+               ON CONFLICT (codigo) DO UPDATE SET nombre = EXCLUDED.nombre, capacidad = EXCLUDED.capacidad
                RETURNING id""",
-            (codigo, nombre_lab(codigo), f"Piso {piso.group(1)}" if piso else None, capacidad, nota)).fetchone()[0]
+            (codigo, nombre_lab(codigo), f"Piso {piso.group(1)}" if piso else None,
+             capacidad_de(codigo))).fetchone()[0]
 
     # Materias
     mat_ids = {}
@@ -114,7 +117,7 @@ def cargar(cx, gestiones: dict, clave_inicial: str, capacidad: int | None = None
                 (c["sigla"], c["materia"].title())).fetchone()[0]
 
     # Docentes y sus cuentas de usuario
-    doc_ids, usuarios = {}, []
+    doc_ids, usuarios = {}, []  # usuarios: (username, nombre, contraseña)
     for c in clases:
         if c["docente"] in doc_ids:
             continue
@@ -132,11 +135,12 @@ def cargar(cx, gestiones: dict, clave_inicial: str, capacidad: int | None = None
         user = base
         if cur.execute("SELECT 1 FROM usuario WHERE username = %s", (user,)).fetchone():
             user = base + sin_tildes(apellidos.split()[1][0].lower())
+        clave = clave_inicial or secrets.token_urlsafe(9)
+        nombre_completo = f"{titulo + ' ' if titulo else ''}{nombres} {apellidos}"
         cur.execute("""INSERT INTO usuario (username, nombre, rol, docente_id, password_hash)
                        VALUES (%s,%s,'docente',%s,%s)""",
-                    (user, f"{titulo + ' ' if titulo else ''}{nombres} {apellidos}", did,
-                     generate_password_hash(clave_inicial)))
-        usuarios.append(user)
+                    (user, nombre_completo, did, generate_password_hash(clave)))
+        usuarios.append((user, nombre_completo, clave))
 
     # Horario: solo las sesiones en laboratorio
     n = 0
@@ -159,7 +163,20 @@ def cargar(cx, gestiones: dict, clave_inicial: str, capacidad: int | None = None
     print(f"· {len(labs)} laboratorios: {', '.join(labs)}")
     print(f"· {len(doc_ids)} docentes, {len(mat_ids)} materias, {n} bloques de horario en laboratorio")
     print(f"· Gestión activa: {gestiones[activa][0]}")
-    print(f"· Cuentas de docente creadas (contraseña inicial «{clave_inicial}»): {', '.join(usuarios)}")
+    if usuarios and clave_inicial:
+        print(f"· Cuentas de docente creadas (contraseña inicial «{clave_inicial}»): "
+              + ", ".join(u for u, _, _ in usuarios))
+    elif usuarios:
+        # Contraseñas aleatorias: se entregan a cada docente y nunca se suben al repositorio
+        archivo = RAIZ / "cuentas_docentes.csv"
+        nuevo = not archivo.exists()
+        with open(archivo, "a", encoding="utf-8", newline="") as fh:
+            w = csv.writer(fh)
+            if nuevo:
+                w.writerow(["usuario", "nombre", "contraseña_inicial"])
+            w.writerows(usuarios)
+        archivo.chmod(0o600)
+        print(f"· {len(usuarios)} cuentas de docente con contraseña aleatoria → {archivo}")
 
 
 def main():
@@ -170,9 +187,8 @@ def main():
     ap.add_argument("--gestion-anterior", help='p. ej. "I/2026" (PRIMERO 2026 en el SSA)')
     ap.add_argument("--inicio-anterior", type=date.fromisoformat)
     ap.add_argument("--fin-anterior", type=date.fromisoformat)
-    ap.add_argument("--clave-inicial", default="labs2026", help="contraseña inicial de las cuentas docentes")
-    ap.add_argument("--capacidad-provisional", type=int, metavar="N",
-                    help="capacidad a usar mientras no se tenga el dato real (queda anotada como provisional)")
+    ap.add_argument("--clave-inicial", help="misma contraseña para todas las cuentas docentes (solo para "
+                    "pruebas locales); si se omite, se genera una aleatoria por docente en cuentas_docentes.csv")
     args = ap.parse_args()
 
     def periodo_ssa(nombre):  # "II/2026" -> "SEGUNDO 2026"
@@ -190,7 +206,7 @@ def main():
     with psycopg.connect(url) as cx:
         cx.execute("SET TIME ZONE 'America/La_Paz'")
         cx.execute("SELECT set_config('app.usuario', 'carga_ssa', false)")
-        cargar(cx, gestiones, args.clave_inicial, args.capacidad_provisional)
+        cargar(cx, gestiones, args.clave_inicial)
     print("Listo.")
 
 

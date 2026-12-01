@@ -10,13 +10,12 @@
 
     {% if l.capacidad %}
       {% set ocupados = (l.nro_estudiantes or 0) if l.uso_id else 0 %}
-      <div class="asientos" style="--cols: {{ 11 if l.capacidad > 44 else 10 }}" role="img"
+      <div class="asientos" style="--cols: {{ 14 if l.capacidad > 60 else 10 }}" role="img"
            aria-label="{{ ocupados }} de {{ l.capacidad }} puestos ocupados">
         {% for n in range(l.capacidad) %}<i{% if n < ocupados %} class="on"{% endif %}></i>{% endfor %}
       </div>
       <div class="asientos-pie">
         <span>{{ ocupados }} de {{ l.capacidad }} puestos</span>
-        {% if l.descripcion is defined and l.descripcion and 'provisional' in l.descripcion %}<span title="{{ l.descripcion }}">capacidad por confirmar</span>{% endif %}
       </div>
     {% endif %}
 

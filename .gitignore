@@ -5,3 +5,4 @@ __pycache__/
 .pgdata/
 .pytest_cache/
 investigacion/
+cuentas_docentes.csv
