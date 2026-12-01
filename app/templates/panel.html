@@ -4,7 +4,7 @@
 <div class="cabecera">
   <div>
     <h1>Panel de laboratorios</h1>
-    <p class="sub">{{ DIAS[momento.isoweekday() - 1] if momento.isoweekday() < 7 else 'Domingo' }} {{ momento|fecha }} · <span class="mono">{{ momento.strftime('%H:%M') }}</span></p>
+    <p class="sub">{{ DIAS[momento.isoweekday() - 1] if momento.isoweekday() < 7 else 'Domingo' }} {{ momento|fecha }}, <span class="mono">{{ momento.strftime('%H:%M') }}</span></p>
   </div>
   <div class="acciones">
     <a class="btn" href="{{ url_for('usos.nuevo') }}">＋ Registrar uso</a>
@@ -39,7 +39,7 @@
         <tr>
           <td class="mono">{{ c.hora_inicio|hora }}–{{ c.hora_fin|hora }}</td>
           <td class="mono">{{ c.lab_codigo }}</td>
-          <td><b>{{ c.sigla }}</b> {{ c.paralelo }}</td>
+          <td style="white-space:nowrap"><b>{{ c.sigla }}</b> {{ c.paralelo }}</td>
           <td>{{ c.docente }}</td>
           <td>
             {% if c.uso_id and c.hora_salida %}<span class="tag ok">Realizada</span>

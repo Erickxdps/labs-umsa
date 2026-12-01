@@ -230,7 +230,8 @@ SELECT l.id, l.codigo, l.nombre, l.ubicacion, l.capacidad, l.nro_equipos, l.esta
        u.id AS uso_id, u.hora_ingreso, u.nro_estudiantes,
        concat_ws(' ', d.titulo, d.nombres, d.apellidos) AS docente, m.sigla,
        (SELECT count(*) FROM incidencia i
-         WHERE i.laboratorio_id = l.id AND i.estado <> 'resuelta') AS incidencias_abiertas
+         WHERE i.laboratorio_id = l.id AND i.estado <> 'resuelta') AS incidencias_abiertas,
+       l.descripcion
   FROM laboratorio l
   LEFT JOIN registro_uso u ON u.laboratorio_id = l.id
                           AND u.fecha = current_date AND u.hora_salida IS NULL

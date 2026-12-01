@@ -4,7 +4,7 @@
 <div class="cabecera">
   <div>
     <h1>Hola, {{ g.user.nombre.split(' ')[0] }}</h1>
-    <p class="sub">{{ DIAS[momento.isoweekday() - 1] if momento.isoweekday() < 7 else 'Domingo' }} {{ momento|fecha }} · <span class="mono">{{ momento.strftime('%H:%M') }}</span></p>
+    <p class="sub">{{ DIAS[momento.isoweekday() - 1] if momento.isoweekday() < 7 else 'Domingo' }} {{ momento|fecha }}, <span class="mono">{{ momento.strftime('%H:%M') }}</span></p>
   </div>
   <div class="acciones">
     <a class="btn sec" href="{{ url_for('usos.nuevo') }}">Registrar uso eventual</a>
