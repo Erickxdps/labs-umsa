@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}Gestiones académicas{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Gestiones académicas</h1><p class="sub">Periodos académicos y definición de la gestión activa.</p></div>
+</div>
+<div class="grid g2" style="align-items:start">
+  <div class="tarjeta tabla-wrap">
+    <table>
+      <thead><tr><th>Gestión</th><th>Inicio</th><th>Fin</th><th class="num">Clases</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for gs in gestiones %}
+        <tr>
+          <td class="mono"><b>{{ gs.nombre }}</b></td>
+          <td>{{ gs.fecha_inicio|fecha }}</td>
+          <td>{{ gs.fecha_fin|fecha }}</td>
+          <td class="num">{{ gs.clases }}</td>
+          <td>
+            {% if gs.activa %}
+              <span class="tag ok">Activa</span>
+            {% else %}
+              <form method="post" action="{{ url_for('catalogos.gestion_activar', id=gs.id) }}" class="inline">
+                <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                <button class="btn sec chico">Activar</button>
+              </form>
+            {% endif %}
+          </td>
+          <td class="acciones">
+            {% if g.user.rol == 'admin' %}
+            <form method="post" action="{{ url_for('catalogos.gestion_eliminar', id=gs.id) }}" class="inline"
+                  data-confirmar="¿Eliminar la gestión {{ gs.nombre }}? Se borrará también todo su horario asociado.">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+              <button class="btn peligro chico">Eliminar</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="vacio">Aún no hay gestiones registradas.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <form method="post" class="tarjeta form">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <h2>Nueva gestión</h2>
+    <div class="campo"><label for="nombre">Nombre</label>
+      <input type="text" id="nombre" name="nombre" value="{{ request.form.nombre or '' }}" maxlength="20" required placeholder="I/2026">
+      <div class="ayuda">Nomenclatura UMSA: I/AAAA, II/AAAA, VERANO/AAAA, INVIERNO/AAAA</div>
+    </div>
+    <div class="grid g2">
+      <div class="campo"><label for="fecha_inicio">Fecha de inicio</label>
+        <input type="date" id="fecha_inicio" name="fecha_inicio" value="{{ request.form.fecha_inicio or '' }}" required>
+      </div>
+      <div class="campo"><label for="fecha_fin">Fecha de fin</label>
+        <input type="date" id="fecha_fin" name="fecha_fin" value="{{ request.form.fecha_fin or '' }}" required>
+      </div>
+    </div>
+    <div class="acciones">
+      <button class="btn">Crear gestión</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

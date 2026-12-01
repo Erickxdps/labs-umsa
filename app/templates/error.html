@@ -1,0 +1,9 @@
+{% extends "base.html" if g.user else "error_simple.html" %}
+{% block titulo %}Error {{ error.code }}{% endblock %}
+{% block contenido %}
+<div class="tarjeta" style="max-width:560px">
+  <h1>{{ {400: 'Solicitud inválida', 403: 'Acceso denegado', 404: 'No encontrado'}.get(error.code, 'Error') }}</h1>
+  <p class="sub">{{ error.description }}</p>
+  <a class="btn" href="{{ url_for('panel.inicio') }}">Volver al panel</a>
+</div>
+{% endblock %}

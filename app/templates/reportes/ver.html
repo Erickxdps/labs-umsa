@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block titulo %}Reportes{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Reportes de uso</h1><p class="sub">Del {{ desde|fecha }} al {{ hasta|fecha }}</p></div>
+  <div class="acciones">
+    <a class="btn" href="{{ url_for('reportes.excel', desde=desde, hasta=hasta) }}">⬇ Descargar Excel</a>
+    <button class="btn sec" onclick="window.print()">Imprimir</button>
+  </div>
+</div>
+<form class="filtros" method="get">
+  <div class="campo"><label>Desde</label><input type="date" name="desde" value="{{ desde }}"></div>
+  <div class="campo"><label>Hasta</label><input type="date" name="hasta" value="{{ hasta }}"></div>
+  <button class="btn sec">Aplicar</button>
+</form>
+
+<div class="grid g4">
+  <div class="kpi"><small>Sesiones</small><b>{{ total_s }}</b></div>
+  <div class="kpi"><small>Horas de uso</small><b>{{ '%.1f'|format(total_h) }}</b></div>
+  <div class="kpi"><small>Docentes</small><b>{{ por_docente|length }}</b></div>
+  <div class="kpi"><small>Prom. por sesión</small><b>{{ '%.1f'|format(total_h / total_s) if total_s else '0' }} h</b></div>
+</div>
+
+<div class="grid g2 mt">
+  <div class="tarjeta">
+    <h2>Horas por docente</h2>
+    <div class="tabla-wrap"><table>
+      <thead><tr><th>Docente</th><th class="num">Sesiones</th><th class="num">Horas</th><th class="num">Estudiantes</th><th class="num">Extra</th></tr></thead>
+      <tbody>
+      {% for r in por_docente %}
+        <tr><td><a href="{{ url_for('usos.lista', docente=r.docente_id, desde=desde, hasta=hasta) }}">{{ r.docente }}</a></td>
+            <td class="num">{{ r.sesiones }}</td><td class="num"><b>{{ r.horas }}</b></td><td class="num">{{ r.estudiantes }}</td><td class="num">{{ r.extra }}</td></tr>
+      {% else %}<tr><td colspan="5" class="vacio">Sin datos en el periodo.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  <div class="tarjeta">
+    <h2>Cumplimiento del horario</h2>
+    <p class="sub" style="margin-top:-.5rem">Clases programadas en el horario vs. clases registradas en la bitácora.</p>
+    <div class="tabla-wrap"><table>
+      <thead><tr><th>Docente</th><th class="num">Programadas</th><th class="num">Registradas</th><th class="num">%</th></tr></thead>
+      <tbody>
+      {% for r in cumplimiento %}
+        {% set p = r.porcentaje or 0 %}
+        <tr><td>{{ r.docente }}</td><td class="num">{{ r.programadas }}</td><td class="num">{{ r.registradas }}</td>
+            <td class="num {{ 'pct-bajo' if p < 70 else ('pct-medio' if p < 90 else 'pct-alto') }}">{{ p }}%</td></tr>
+      {% else %}<tr><td colspan="4" class="vacio">No hay clases programadas en el periodo.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="grid g2 mt">
+  <div class="tarjeta">
+    <h2>Uso por laboratorio</h2>
+    <div class="tabla-wrap"><table>
+      <thead><tr><th>Lab.</th><th class="num">Sesiones</th><th class="num">Horas</th><th class="num">Prom. est.</th><th class="num">Ocupación</th></tr></thead>
+      <tbody>
+      {% for r in por_lab %}
+        <tr><td><span class="mono"><b>{{ r.codigo }}</b></span> {{ r.nombre }}</td><td class="num">{{ r.sesiones }}</td><td class="num">{{ r.horas }}</td>
+            <td class="num">{{ r.prom_estudiantes or '—' }}</td><td class="num">{{ (r.ocupacion|string + '%') if r.ocupacion is not none else '—' }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <p class="sub" style="margin:.5rem 0 0;font-size:.82rem">Ocupación = estudiantes promedio / capacidad del ambiente.</p>
+  </div>
+  <div class="tarjeta">
+    <h2>Sesiones por día de la semana</h2>
+    {% for r in por_dia %}
+      <div class="barra"><span>{{ DIAS[r.dia - 1] if r.dia < 7 else 'Domingo' }}</span>
+        <div class="pista"><i style="width: {{ (100 * r.sesiones / max_dia)|round|int if max_dia else 0 }}%"></i></div>
+        <span class="num">{{ r.sesiones }}</span></div>
+    {% else %}<p class="vacio">Sin datos.</p>{% endfor %}
+    <h2 class="mt" style="margin-top:1.5rem">Materias con más horas</h2>
+    {% set maxm = por_materia[0].horas if por_materia else 0 %}
+    {% for r in por_materia %}
+      <div class="barra" title="{{ r.materia }}"><span class="mono">{{ r.sigla }}</span>
+        <div class="pista"><i style="width: {{ (100 * r.horas / maxm)|round|int if maxm else 0 }}%; background: var(--guindo)"></i></div>
+        <span class="num">{{ r.horas }} h</span></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

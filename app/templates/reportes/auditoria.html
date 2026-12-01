@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Auditoría{% endblock %}
+{% block contenido %}
+<h1>Auditoría</h1>
+<p class="sub">Cada alta, cambio o baja queda registrada por un trigger de PostgreSQL, con el antes y el después.</p>
+<form class="filtros" method="get">
+  <div class="campo"><label>Tabla</label>
+    <select name="tabla"><option value="">— Todas —</option>
+      {% for t in tablas %}<option {{ 'selected' if t == tabla }}>{{ t }}</option>{% endfor %}
+    </select></div>
+  <div class="campo"><label>Desde</label><input type="date" name="desde" value="{{ desde }}"></div>
+  <button class="btn sec">Filtrar</button>
+</form>
+<div class="tarjeta tabla-wrap">
+  <table>
+    <thead><tr><th>Fecha</th><th>Usuario</th><th>Tabla</th><th>Operación</th><th>ID</th><th>Cambios</th></tr></thead>
+    <tbody>
+    {% for a in filas %}
+      <tr>
+        <td class="mono" style="white-space:nowrap">{{ a.fecha.strftime('%d/%m/%Y %H:%M:%S') }}</td>
+        <td>{{ a.usuario }}</td>
+        <td class="mono">{{ a.tabla }}</td>
+        <td><span class="tag {{ {'I': 'ok', 'U': 'aviso', 'D': 'error'}[a.operacion] }}">{{ {'I': 'Alta', 'U': 'Cambio', 'D': 'Baja'}[a.operacion] }}</span></td>
+        <td class="mono">{{ a.registro_id }}</td>
+        <td>
+          <details class="cambios"><summary>{{ a.cambios|length }} campo(s)</summary>
+<pre>{% for k, v in a.cambios.items() %}{% if a.operacion == 'U' %}{{ k }}: {{ v[0] }} → {{ v[1] }}{% else %}{{ k }}: {{ v }}{% endif %}
+{% endfor %}</pre></details>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="vacio">Sin movimientos.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

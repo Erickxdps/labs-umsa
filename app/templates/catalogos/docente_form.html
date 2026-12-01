@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titulo %}{{ 'Editar' if id else 'Nuevo' }} docente{% endblock %}
+{% block contenido %}
+<h1>{{ 'Editar docente' if id else 'Nuevo docente' }}</h1>
+<p class="sub">Los cambios quedan registrados en la auditoría.</p>
+<form method="post" class="tarjeta form" style="max-width:720px">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="grid g2">
+    <div class="campo"><label for="titulo">Título</label>
+      <select id="titulo" name="titulo">
+        {% for t in ['', 'Lic.', 'Ing.', 'M.Sc.', 'Ph.D.'] %}<option value="{{ t }}" {{ 'selected' if doc and (doc.titulo or '') == t }}>{{ t or '—' }}</option>{% endfor %}
+      </select></div>
+    <div class="campo"><label for="ci">CI</label>
+      <input type="text" id="ci" name="ci" value="{{ doc.ci if doc and doc.ci else '' }}" maxlength="15" placeholder="Opcional">
+    </div>
+    <div class="campo"><label for="categoria">Categoría</label>
+      <select id="categoria" name="categoria">
+        {% for c in ['', 'titular', 'interino', 'invitado', 'auxiliar'] %}
+          <option value="{{ c }}" {{ 'selected' if doc and (doc.categoria or '') == c }}>{{ c|capitalize if c else 'Sin dato' }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="campo"><label for="nombres">Nombres</label>
+      <input type="text" id="nombres" name="nombres" value="{{ doc.nombres if doc else '' }}" maxlength="80" required>
+    </div>
+    <div class="campo"><label for="apellidos">Apellidos</label>
+      <input type="text" id="apellidos" name="apellidos" value="{{ doc.apellidos if doc else '' }}" maxlength="80" required>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="campo"><label for="email">Correo electrónico</label>
+      <input type="email" id="email" name="email" value="{{ doc.email if doc else '' }}" required>
+    </div>
+    <div class="campo"><label for="telefono">Teléfono</label>
+      <input type="text" id="telefono" name="telefono" value="{{ doc.telefono if doc and doc.telefono else '' }}" maxlength="20">
+    </div>
+  </div>
+  <label class="check">
+    <input type="checkbox" name="activo" value="1" {{ 'checked' if (not doc) or (doc.get('activo') in (true, 'on', '1')) }}>
+    Docente activo
+  </label>
+  <div class="acciones">
+    <button class="btn">Guardar</button>
+    <a class="btn sec" href="{{ url_for('catalogos.docentes') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

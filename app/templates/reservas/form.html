@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Reserva{% endblock %}
+{% block contenido %}
+{% macro sel(campo, valor) %}{{ 'selected' if reserva and reserva[campo] is not none and reserva[campo]|string == valor|string }}{% endmacro %}
+<h1>{{ 'Nueva reserva' if es_gestor() else 'Solicitar reserva' }}</h1>
+<p class="sub">{{ 'Registrada por el encargado, queda aprobada al instante.' if es_gestor() else 'El encargado de laboratorio revisará su solicitud.' }}
+  No puede cruzarse con el horario regular ni con otra reserva.</p>
+<form method="post" class="tarjeta form" style="max-width:760px">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="grid g2">
+    <div class="campo"><label>Laboratorio</label>
+      <select name="laboratorio_id" required><option value="">— Seleccione —</option>
+        {% for l in labs %}<option value="{{ l.id }}" {{ sel('laboratorio_id', l.id) }}>{{ l.codigo }} · {{ l.nombre }}</option>{% endfor %}
+      </select></div>
+    {% if es_gestor() %}
+    <div class="campo"><label>Docente</label>
+      <select name="docente_id" required><option value="">— Seleccione —</option>
+        {% for d in docentes %}<option value="{{ d.id }}" {{ sel('docente_id', d.id) }}>{{ d.nombre }}</option>{% endfor %}
+      </select></div>
+    {% endif %}
+  </div>
+  <div class="grid g3">
+    <div class="campo"><label>Fecha</label><input type="date" name="fecha" min="{{ hoy }}" value="{{ reserva.fecha if reserva and reserva.fecha else '' }}" required></div>
+    <div class="campo"><label>Hora de inicio</label><input type="time" name="hora_inicio" value="{{ reserva.hora_inicio if reserva and reserva.hora_inicio else '' }}" required></div>
+    <div class="campo"><label>Hora de fin</label><input type="time" name="hora_fin" value="{{ reserva.hora_fin if reserva and reserva.hora_fin else '' }}" required></div>
+  </div>
+  <div class="grid g2">
+    <div class="campo"><label>Materia (opcional)</label>
+      <select name="materia_id"><option value="">— Ninguna —</option>
+        {% for m in materias %}<option value="{{ m.id }}" {{ sel('materia_id', m.id) }}>{{ m.sigla }} · {{ m.nombre }}</option>{% endfor %}
+      </select></div>
+    <div class="campo"><label>Motivo</label><input type="text" name="motivo" maxlength="200" required value="{{ reserva.motivo if reserva and reserva.motivo else '' }}" placeholder="Examen de recuperación, taller…"></div>
+  </div>
+  <div class="acciones"><button class="btn">Guardar</button><a class="btn sec" href="{{ url_for('reservas.lista') }}">Cancelar</a></div>
+</form>
+{% endblock %}

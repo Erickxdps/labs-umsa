@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titulo %}Registro de uso #{{ uso.id }}{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Registro de uso <span class="mono">#{{ uso.id }}</span></h1>
+    <p class="sub">{{ uso.fecha|fecha }} · <span class="mono">{{ uso.lab_codigo }}</span> {{ uso.lab_nombre }} · <span class="tag {{ uso.origen }}">{{ uso.origen }}</span></p>
+  </div>
+  <div class="acciones">
+    <a class="btn sec" href="{{ url_for('incidencias.nueva', lab=uso.laboratorio_id, uso=uso.id) }}">⚠ Reportar falla</a>
+    <button class="btn sec" onclick="window.print()">Imprimir</button>
+    {% if g.user.rol == 'admin' %}
+    <form method="post" action="{{ url_for('usos.eliminar', id=uso.id) }}" class="inline" data-confirmar="¿Eliminar este registro? Queda constancia en la auditoría.">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn peligro">Eliminar</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid g2">
+  <div class="tarjeta">
+    <table>
+      <tr><th>Docente</th><td>{{ uso.docente }}</td></tr>
+      <tr><th>Materia</th><td>{% if uso.sigla %}<b>{{ uso.sigla }}</b> {{ uso.materia }} · Paralelo {{ uso.paralelo or '—' }}{% else %}—{% endif %}</td></tr>
+      <tr><th>Tema</th><td>{{ uso.tema }}</td></tr>
+      <tr><th>Ingreso</th><td class="mono">{{ uso.hora_ingreso|hora }}</td></tr>
+      <tr><th>Salida</th><td class="mono">{{ uso.hora_salida|hora if uso.hora_salida else 'pendiente' }}</td></tr>
+      <tr><th>Duración</th><td>{{ uso.minutos|duracion }}</td></tr>
+      <tr><th>Estudiantes</th><td>{{ uso.nro_estudiantes }}</td></tr>
+      <tr><th>Observaciones</th><td>{{ uso.observaciones or '—' }}</td></tr>
+    </table>
+  </div>
+
+  <div>
+    {% if not uso.hora_salida %}
+    <form method="post" action="{{ url_for('usos.salida', id=uso.id) }}" class="tarjeta form">
+      <h2>Registrar salida</h2>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="grid g2">
+        <div class="campo"><label>Hora de salida</label><input type="time" name="hora_salida" {{ 'required' if uso.fecha < hoy }}>
+          <div class="ayuda">{{ 'Obligatoria: el registro es de otro día.' if uso.fecha < hoy else 'Vacía = hora actual.' }}</div></div>
+        <div class="campo"><label>Estudiantes asistentes</label><input type="number" name="nro_estudiantes" min="0" max="200" value="{{ uso.nro_estudiantes }}"></div>
+      </div>
+      <div class="campo"><label>Observaciones al entregar el ambiente</label><textarea name="observaciones">{{ uso.observaciones or '' }}</textarea></div>
+      <div class="acciones"><button class="btn guindo">Marcar salida</button></div>
+    </form>
+    {% endif %}
+
+    <div class="tarjeta">
+      <h2>Incidencias reportadas en esta sesión</h2>
+      {% for i in incidencias %}
+        <p><span class="tag {{ i.estado }}">{{ i.estado.replace('_', ' ') }}</span> <b>{{ i.tipo }}</b>{% if i.nro_equipo %} · equipo {{ i.nro_equipo }}{% endif %}<br>{{ i.descripcion }}</p>
+      {% else %}
+        <p class="sub" style="margin:0">Ninguna.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

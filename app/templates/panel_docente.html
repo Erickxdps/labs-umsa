@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block titulo %}Mi panel{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Hola, {{ g.user.nombre.split(' ')[0] }}</h1>
+    <p class="sub">{{ DIAS[momento.isoweekday() - 1] if momento.isoweekday() < 7 else 'Domingo' }} {{ momento|fecha }} · <span class="mono">{{ momento.strftime('%H:%M') }}</span></p>
+  </div>
+  <div class="acciones">
+    <a class="btn sec" href="{{ url_for('usos.nuevo') }}">Registrar uso eventual</a>
+    <a class="btn sec" href="{{ url_for('reservas.nueva') }}">Solicitar reserva</a>
+  </div>
+</div>
+
+{% for u in abiertos %}
+<div class="tarjeta clase-ahora" style="margin-bottom:1rem">
+  <div class="cabecera" style="margin:0">
+    <div>
+      <h2 style="margin-bottom:.2rem">Clase en curso: {{ u.sigla or 'Uso eventual' }} {{ u.paralelo or '' }} · {{ u.lab_codigo }}</h2>
+      <p class="sub" style="margin:0">Ingreso {{ u.fecha|fecha }} a las <span class="mono">{{ u.hora_ingreso|hora }}</span> — {{ u.tema }}</p>
+    </div>
+    <form method="post" action="{{ url_for('usos.salida', id=u.id) }}" class="acciones">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="volver" value="{{ url_for('panel.inicio') }}">
+      <input type="number" name="nro_estudiantes" min="0" max="200" value="{{ u.nro_estudiantes }}" style="width:110px" title="Estudiantes asistentes">
+      {% if u.fecha != momento.date() %}<input type="time" name="hora_salida" required title="Hora real de salida">{% endif %}
+      <button class="btn guindo">Marcar salida</button>
+      <a class="btn sec" href="{{ url_for('incidencias.nueva', lab=u.laboratorio_id, uso=u.id) }}">Reportar falla</a>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<div class="grid g4" style="margin-bottom:1.5rem">
+  <div class="kpi"><small>Clases este mes</small><b>{{ mes.sesiones }}</b></div>
+  <div class="kpi"><small>Horas este mes</small><b>{{ mes.horas }}</b></div>
+</div>
+
+<div class="tarjeta">
+  <h2>Mis clases de hoy</h2>
+  {% for c in clases_hoy %}
+  <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:center;padding:.75rem 0;border-top:1px solid var(--linea)">
+    <div>
+      <span class="mono" style="color:var(--guindo);font-weight:700">{{ c.hora_inicio|hora }}–{{ c.hora_fin|hora }}</span>
+      · <b>{{ c.sigla }}</b> {{ c.materia }} · Paralelo {{ c.paralelo }} · <span class="mono">{{ c.lab_codigo }}</span>
+    </div>
+    {% if c.uso_id and c.hora_salida %}<span class="tag ok">Registrada</span>
+    {% elif c.uso_id %}<span class="tag aviso">En curso</span>
+    {% elif c.marcable %}
+      <form method="post" action="{{ url_for('usos.ingreso_rapido', horario_id=c.id) }}" class="acciones">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input type="text" name="tema" placeholder="Tema de la clase" required style="width:220px">
+        <input type="number" name="nro_estudiantes" min="0" max="200" placeholder="Nº est." style="width:90px">
+        <button class="btn">Marcar ingreso</button>
+      </form>
+    {% else %}<span class="tag cancelada">{{ 'No registrada' if c.hora_fin|hora < momento.strftime('%H:%M') else 'Más tarde' }}</span>{% endif %}
+  </div>
+  {% else %}
+  <p class="vacio">No tiene clases en laboratorio programadas para hoy.</p>
+  {% endfor %}
+</div>
+
+{% if mis_reservas %}
+<div class="tarjeta">
+  <h2>Mis próximas reservas</h2>
+  <table><tbody>
+  {% for r in mis_reservas %}
+    <tr><td>{{ r.fecha|fecha }}</td><td class="mono">{{ r.hora_inicio|hora }}–{{ r.hora_fin|hora }}</td>
+        <td class="mono">{{ r.lab_codigo }}</td><td>{{ r.motivo }}</td><td><span class="tag {{ r.estado }}">{{ r.estado }}</span></td></tr>
+  {% endfor %}
+  </tbody></table>
+</div>
+{% endif %}
+
+<h2 style="margin-top:1.75rem">Laboratorios ahora</h2>
+{% include "_labs.html" %}
+{% endblock %}

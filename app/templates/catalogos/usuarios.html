@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Usuarios{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Usuarios</h1><p class="sub">Cuentas de acceso al sistema y permisos asignados.</p></div>
+  <div class="acciones"><a class="btn" href="{{ url_for('catalogos.usuario_form') }}">＋ Nuevo usuario</a></div>
+</div>
+<div class="tarjeta tabla-wrap">
+  <table>
+    <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Docente vinculado</th>
+      <th>Último acceso</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for u in usuarios %}
+      <tr>
+        <td class="mono"><b>{{ u.username }}</b></td>
+        <td>{{ u.nombre }}</td>
+        <td><span class="tag {{ 'admin' if u.rol == 'admin' }}">{{ ROLES[u.rol] }}</span></td>
+        <td>{{ u.docente or '—' }}</td>
+        <td>{{ u.ultimo_acceso|fechahora if u.ultimo_acceso else '—' }}</td>
+        <td>{% if u.activo %}<span class="tag ok">Activo</span>{% else %}<span class="tag cancelada">Inactivo</span>{% endif %}</td>
+        <td class="acciones">
+          <a class="btn sec chico" href="{{ url_for('catalogos.usuario_form', id=u.id) }}">Editar</a>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="vacio">No hay usuarios registrados.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

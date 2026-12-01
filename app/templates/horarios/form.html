@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}{{ 'Editar' if id else 'Asignar' }} clase{% endblock %}
+{% block contenido %}
+{% macro sel(campo, valor) %}{{ 'selected' if clase and clase[campo] is not none and clase[campo]|string == valor|string }}{% endmacro %}
+<h1>{{ 'Editar clase del horario' if id else 'Asignar clase a un laboratorio' }}</h1>
+<p class="sub">Gestión {{ gestion.nombre }}. El sistema rechaza automáticamente los choques de laboratorio y de docente.</p>
+<form method="post" class="tarjeta form" style="max-width:760px">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="grid g2">
+    <div class="campo"><label>Materia</label>
+      <select name="materia_id" required><option value="">— Seleccione —</option>
+        {% for m in materias %}<option value="{{ m.id }}" {{ sel('materia_id', m.id) }}>{{ m.sigla }} · {{ m.nombre }}</option>{% endfor %}
+      </select></div>
+    <div class="campo"><label>Paralelo</label>
+      <input type="text" name="paralelo" maxlength="3" value="{{ clase.paralelo if clase and clase.paralelo else 'A' }}" required></div>
+  </div>
+  <div class="grid g2">
+    <div class="campo"><label>Docente</label>
+      <select name="docente_id" required><option value="">— Seleccione —</option>
+        {% for d in docentes %}<option value="{{ d.id }}" {{ sel('docente_id', d.id) }}>{{ d.nombre }}</option>{% endfor %}
+      </select></div>
+    <div class="campo"><label>Laboratorio</label>
+      <select name="laboratorio_id" required><option value="">— Seleccione —</option>
+        {% for l in labs %}<option value="{{ l.id }}" {{ sel('laboratorio_id', l.id) }}>{{ l.codigo }} · {{ l.nombre }}</option>{% endfor %}
+      </select></div>
+  </div>
+  <div class="grid g3">
+    <div class="campo"><label>Día</label>
+      <select name="dia_semana" required>
+        {% for d in DIAS %}<option value="{{ loop.index }}" {{ sel('dia_semana', loop.index) }}>{{ d }}</option>{% endfor %}
+      </select></div>
+    <div class="campo"><label>Hora de inicio</label>
+      <input type="time" name="hora_inicio" min="06:45" max="22:00" value="{{ clase.hora_inicio|hora if clase and clase.hora_inicio else '' }}" required></div>
+    <div class="campo"><label>Hora de fin</label>
+      <input type="time" name="hora_fin" min="06:45" max="22:00" value="{{ clase.hora_fin|hora if clase and clase.hora_fin else '' }}" required></div>
+  </div>
+  <div class="acciones">
+    <button class="btn">Guardar</button>
+    <a class="btn sec" href="{{ url_for('horarios.ver') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

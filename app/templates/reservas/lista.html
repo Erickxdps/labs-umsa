@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}Reservas{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Reservas de laboratorio</h1>
+    <p class="sub">Clases de reposición, exámenes y talleres fuera del horario regular.</p></div>
+  <div class="acciones"><a class="btn" href="{{ url_for('reservas.nueva') }}">＋ {{ 'Nueva reserva' if es_gestor() else 'Solicitar reserva' }}</a></div>
+</div>
+
+<form class="filtros" method="get">
+  <div class="campo"><label>Estado</label>
+    <select name="estado" onchange="this.form.submit()">
+      <option value="">— Todas —</option>
+      {% for e in ['pendiente', 'aprobada', 'rechazada', 'cancelada'] %}<option value="{{ e }}" {{ 'selected' if e == estado }}>{{ e|capitalize }}</option>{% endfor %}
+    </select></div>
+</form>
+
+<div class="tarjeta tabla-wrap">
+  <table>
+    <thead><tr><th>Fecha</th><th>Hora</th><th>Lab.</th>{% if es_gestor() %}<th>Docente</th>{% endif %}<th>Materia</th><th>Motivo</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for r in reservas %}
+      <tr>
+        <td>{{ r.fecha|fecha }}</td>
+        <td class="mono">{{ r.hora_inicio|hora }}–{{ r.hora_fin|hora }}</td>
+        <td class="mono">{{ r.lab_codigo }}</td>
+        {% if es_gestor() %}<td>{{ r.docente }}</td>{% endif %}
+        <td>{{ r.sigla or '—' }}</td>
+        <td>{{ r.motivo }}{% if r.respuesta %}<br><small class="sub">Respuesta: {{ r.respuesta }}</small>{% endif %}</td>
+        <td><span class="tag {{ r.estado }}">{{ r.estado }}</span>{% if r.atendido_nombre %}<br><small class="sub">por {{ r.atendido_nombre }}</small>{% endif %}</td>
+        <td class="acciones">
+          {% if es_gestor() and r.estado == 'pendiente' %}
+            <form method="post" action="{{ url_for('reservas.atender', id=r.id, accion='aprobar') }}" class="inline">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn chico">Aprobar</button></form>
+            <form method="post" action="{{ url_for('reservas.atender', id=r.id, accion='rechazar') }}" class="inline"
+                  onsubmit="const m = prompt('Motivo del rechazo (opcional):'); if (m === null) return false; this.respuesta.value = m;">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="respuesta">
+              <button class="btn peligro chico">Rechazar</button></form>
+          {% endif %}
+          {% if r.estado in ('pendiente', 'aprobada') and r.fecha >= hoy %}
+            <form method="post" action="{{ url_for('reservas.atender', id=r.id, accion='cancelar') }}" class="inline" data-confirmar="¿Cancelar esta reserva?">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn sec chico">Cancelar</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="vacio">No hay reservas.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

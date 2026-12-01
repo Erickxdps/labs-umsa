@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block titulo %}Horarios{% endblock %}
+{% block contenido %}
+{% set H0, H1, PX = 7, 22, 52 %}  {# franja visible 07:00–22:00, 52 px por hora #}
+{% macro minutos(t) %}{{ t.hour * 60 + t.minute }}{% endmacro %}
+<div class="cabecera">
+  <div>
+    <h1>Horario de laboratorios</h1>
+    <p class="sub">{% if gestion %}Gestión <b>{{ gestion.nombre }}</b> ({{ gestion.fecha_inicio|fecha }} – {{ gestion.fecha_fin|fecha }}){% else %}No hay una gestión activa.{% endif %}</p>
+  </div>
+  {% if es_gestor() and gestion %}<div class="acciones"><a class="btn" href="{{ url_for('horarios.form', laboratorio_id=lab_id) }}">＋ Asignar clase</a></div>{% endif %}
+</div>
+
+<form class="filtros" method="get">
+  <div class="campo"><label>Laboratorio</label>
+    <select name="lab" onchange="this.form.docente && (this.form.docente.value=''); this.form.submit()">
+      <option value="">— Todos —</option>
+      {% for l in labs %}<option value="{{ l.id }}" {{ 'selected' if l.id == lab_id }}>{{ l.codigo }} · {{ l.nombre }}</option>{% endfor %}
+    </select></div>
+  {% if docentes %}
+  <div class="campo"><label>Docente</label>
+    <select name="docente" onchange="this.form.lab.value=''; this.form.submit()">
+      <option value="">— Todos —</option>
+      {% for d in docentes %}<option value="{{ d.id }}" {{ 'selected' if d.id == docente_id }}>{{ d.nombre }}</option>{% endfor %}
+    </select></div>
+  {% endif %}
+  {% if g.user.rol == 'docente' %}<a class="btn sec" href="{{ url_for('horarios.ver') }}">Mi horario</a>{% endif %}
+  <button class="btn sec" type="button" onclick="window.print()">Imprimir</button>
+</form>
+
+{% if not clases %}
+  <div class="tarjeta vacio">No hay clases asignadas con este filtro.</div>
+{% else %}
+<div class="tabla-wrap">
+<div class="horario" style="--hpx: {{ PX }}px">
+  <div class="cab"></div>
+  {% for d in DIAS %}<div class="cab">{{ d }}</div>{% endfor %}
+
+  <div class="horas" style="height: {{ (H1 - H0) * PX }}px">
+    {% for h in range(H0 + 1, H1) %}<span style="top: {{ (h - H0) * PX }}px">{{ '%02d' % h }}:00</span>{% endfor %}
+  </div>
+  {% for dia in range(1, 7) %}
+  <div class="col" style="height: {{ (H1 - H0) * PX }}px">
+    {% for c in por_dia[dia] %}
+      {% set top = ((minutos(c.hora_inicio)|int) - H0 * 60) * PX / 60 %}
+      {% set alto = ((minutos(c.hora_fin)|int) - (minutos(c.hora_inicio)|int)) * PX / 60 %}
+      <a class="bloque c{{ (c.materia_id % 6) + 1 }}{{ ' estrecho' if c.ncols > 1 }}" style="top: {{ top }}px; height: {{ alto - 2 }}px;
+         left: calc({{ 100 * c.col / c.ncols }}% + 3px); width: calc({{ 100 / c.ncols }}% - 6px); right: auto"
+         href="{{ url_for('horarios.form', id=c.id) if es_gestor() else '#' }}"
+         title="{{ c.sigla }} {{ c.materia }} · Par. {{ c.paralelo }} · {{ c.docente }} · {{ c.lab_codigo }}">
+        <b>{{ c.sigla }} {{ c.paralelo }}</b>
+        <span class="mono">{{ c.hora_inicio|hora }}–{{ c.hora_fin|hora }}<br></span>
+        {{ c.lab_codigo if not lab_id else c.docente }}
+      </a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+</div>
+
+<div class="tarjeta mt tabla-wrap">
+  <h2>Detalle</h2>
+  <table>
+    <thead><tr><th>Día</th><th>Hora</th><th>Lab.</th><th>Materia</th><th>Paralelo</th><th>Docente</th>{% if es_gestor() %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for c in clases %}
+      <tr>
+        <td>{{ c.dia }}</td><td class="mono">{{ c.hora_inicio|hora }}–{{ c.hora_fin|hora }}</td>
+        <td class="mono">{{ c.lab_codigo }}</td><td><b>{{ c.sigla }}</b> {{ c.materia }}</td>
+        <td>{{ c.paralelo }}</td><td>{{ c.docente }}</td>
+        {% if es_gestor() %}
+        <td class="acciones">
+          <a class="btn sec chico" href="{{ url_for('horarios.form', id=c.id) }}">Editar</a>
+          <form method="post" action="{{ url_for('horarios.eliminar', id=c.id) }}" class="inline" data-confirmar="¿Quitar {{ c.sigla }} {{ c.paralelo }} del {{ c.dia }}?">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn peligro chico">Quitar</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titulo %}Laboratorios{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Laboratorios</h1><p class="sub">Ambientes de computación de la carrera y su estado actual.</p></div>
+  {% if es_gestor() %}<div class="acciones"><a class="btn" href="{{ url_for('catalogos.laboratorio_form') }}">＋ Nuevo laboratorio</a></div>{% endif %}
+</div>
+<div class="tarjeta tabla-wrap">
+  <table>
+    <thead><tr><th>Código</th><th>Nombre</th><th>Ubicación</th><th class="num">Capacidad</th><th class="num">Equipos</th>
+      <th class="num">Clases/sem.</th><th>Estado</th><th>Ahora</th><th></th></tr></thead>
+    <tbody>
+    {% for l in labs %}
+      <tr>
+        <td class="mono"><b>{{ l.codigo }}</b></td>
+        <td>{{ l.nombre }}</td>
+        <td>{{ l.ubicacion or '—' }}</td>
+        <td class="num">{{ l.capacidad or '—' }}</td>
+        <td class="num">{{ l.nro_equipos if l.nro_equipos is not none else '—' }}</td>
+        <td class="num"><a href="{{ url_for('horarios.ver', lab=l.id) }}">{{ l.clases_semana }}</a></td>
+        <td><span class="tag {{ l.estado }}">{{ l.estado }}</span></td>
+        <td>{% if l.uso_id %}<span class="tag error">En uso</span> {{ l.sigla or '' }}{% else %}<span class="tag ok">Libre</span>{% endif %}
+            {% if l.incidencias_abiertas %}<a class="tag alta" href="{{ url_for('incidencias.lista', lab=l.id) }}">⚠ {{ l.incidencias_abiertas }}</a>{% endif %}</td>
+        <td class="acciones">
+          {% if es_gestor() %}<a class="btn sec chico" href="{{ url_for('catalogos.laboratorio_form', id=l.id) }}">Editar</a>{% endif %}
+          {% if g.user.rol == 'admin' %}
+          <form method="post" action="{{ url_for('catalogos.laboratorio_eliminar', id=l.id) }}" class="inline"
+                data-confirmar="¿Eliminar el laboratorio {{ l.codigo }}? Solo es posible si no tiene registros.">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button class="btn peligro chico">Eliminar</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="vacio">Aún no hay laboratorios registrados.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Reportar incidencia{% endblock %}
+{% block contenido %}
+<h1>Reportar incidencia</h1>
+<p class="sub">Describa la falla para que el encargado de laboratorio pueda atenderla.</p>
+<form method="post" class="tarjeta form" style="max-width:720px">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="registro_uso_id" value="{{ inc.registro_uso_id or '' }}">
+  <div class="grid g3">
+    <div class="campo"><label>Laboratorio</label>
+      <select name="laboratorio_id" required><option value="">— Seleccione —</option>
+        {% for l in labs %}<option value="{{ l.id }}" {{ 'selected' if inc.laboratorio_id and inc.laboratorio_id|string == l.id|string }}>{{ l.codigo }} · {{ l.nombre }}</option>{% endfor %}
+      </select></div>
+    <div class="campo"><label>Nro. de equipo</label><input type="text" name="nro_equipo" maxlength="10" value="{{ inc.nro_equipo or '' }}" placeholder="PC-12"></div>
+    <div class="campo"><label>Prioridad</label>
+      <select name="prioridad">
+        {% for p in ['baja', 'media', 'alta'] %}<option value="{{ p }}" {{ 'selected' if (inc.prioridad or 'media') == p }}>{{ p|capitalize }}</option>{% endfor %}
+      </select></div>
+  </div>
+  <div class="campo"><label>Tipo</label>
+    <select name="tipo" required>
+      {% for t in tipos %}<option value="{{ t }}" {{ 'selected' if inc.tipo == t }}>{{ 'Eléctrico' if t == 'electrico' else t|capitalize }}</option>{% endfor %}
+    </select></div>
+  <div class="campo"><label>Descripción</label>
+    <textarea name="descripcion" maxlength="2000" required placeholder="La PC-12 no enciende; el monitor de la PC-03 parpadea…">{{ inc.descripcion or '' }}</textarea></div>
+  <div class="acciones"><button class="btn">Enviar reporte</button><a class="btn sec" href="{{ url_for('incidencias.lista') }}">Cancelar</a></div>
+</form>
+{% endblock %}

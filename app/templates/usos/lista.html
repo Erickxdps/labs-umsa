@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}Bitácora de uso{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>{{ 'Mis registros de uso' if g.user.rol == 'docente' else 'Bitácora de uso' }}</h1>
+    <p class="sub">{{ usos|length }} registro(s) · {{ total_min|duracion }} de uso en el periodo{% if usos|length == 500 %} (se muestran los 500 más recientes){% endif %}</p>
+  </div>
+  <div class="acciones"><a class="btn" href="{{ url_for('usos.nuevo') }}">＋ Registrar uso</a></div>
+</div>
+
+<form class="filtros" method="get">
+  <div class="campo"><label>Desde</label><input type="date" name="desde" value="{{ desde }}"></div>
+  <div class="campo"><label>Hasta</label><input type="date" name="hasta" value="{{ hasta }}"></div>
+  <div class="campo"><label>Laboratorio</label>
+    <select name="lab"><option value="">— Todos —</option>
+      {% for l in labs %}<option value="{{ l.id }}" {{ 'selected' if l.id == lab_id }}>{{ l.codigo }}</option>{% endfor %}
+    </select></div>
+  {% if g.user.rol != 'docente' %}
+  <div class="campo"><label>Docente</label>
+    <select name="docente"><option value="">— Todos —</option>
+      {% for d in docentes %}<option value="{{ d.id }}" {{ 'selected' if d.id == docente_id }}>{{ d.nombre }}</option>{% endfor %}
+    </select></div>
+  {% endif %}
+  <button class="btn sec">Filtrar</button>
+</form>
+
+<div class="tarjeta tabla-wrap">
+  <table>
+    <thead><tr><th>Fecha</th><th>Horario</th><th>Lab.</th>{% if g.user.rol != 'docente' %}<th>Docente</th>{% endif %}
+      <th>Materia</th><th>Tema</th><th class="num">Est.</th><th>Duración</th><th>Origen</th><th></th></tr></thead>
+    <tbody>
+    {% for u in usos %}
+      <tr>
+        <td>{{ u.fecha|fecha }}</td>
+        <td class="mono">{{ u.hora_ingreso|hora }}–{{ u.hora_salida|hora if u.hora_salida else '…' }}</td>
+        <td class="mono">{{ u.lab_codigo }}</td>
+        {% if g.user.rol != 'docente' %}<td>{{ u.docente }}</td>{% endif %}
+        <td>{% if u.sigla %}<b>{{ u.sigla }}</b> {{ u.paralelo or '' }}{% else %}—{% endif %}</td>
+        <td>{{ u.tema|truncate(60) }}</td>
+        <td class="num">{{ u.nro_estudiantes }}</td>
+        <td>{% if u.hora_salida %}{{ u.minutos|duracion }}{% elif u.fecha < hoy %}<span class="tag error">Sin salida</span>{% else %}<span class="tag aviso">En curso</span>{% endif %}</td>
+        <td><span class="tag {{ u.origen }}">{{ u.origen }}</span></td>
+        <td><a class="btn sec chico" href="{{ url_for('usos.detalle', id=u.id) }}">Ver</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="10" class="vacio">No hay registros con estos filtros.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

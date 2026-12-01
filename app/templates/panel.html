@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block titulo %}Panel{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Panel de laboratorios</h1>
+    <p class="sub">{{ DIAS[momento.isoweekday() - 1] if momento.isoweekday() < 7 else 'Domingo' }} {{ momento|fecha }} · <span class="mono">{{ momento.strftime('%H:%M') }}</span></p>
+  </div>
+  <div class="acciones">
+    <a class="btn" href="{{ url_for('usos.nuevo') }}">＋ Registrar uso</a>
+    <a class="btn sec" href="{{ url_for('reservas.nueva') }}">Nueva reserva</a>
+  </div>
+</div>
+
+<div class="grid g4">
+  <div class="kpi"><small>Usos hoy</small><b>{{ kpi.usos_hoy }}</b><span>{{ kpi.en_curso }} en curso ahora</span></div>
+  <div class="kpi"><small>Horas este mes</small><b>{{ kpi.horas_mes }}</b><span>de uso efectivo registrado</span></div>
+  <a class="kpi {{ 'alerta' if kpi.incidencias }}" href="{{ url_for('incidencias.lista') }}" style="text-decoration:none">
+    <small>Incidencias abiertas</small><b>{{ kpi.incidencias }}</b><span>equipos e infraestructura</span></a>
+  <a class="kpi {{ 'alerta' if kpi.reservas_pend }}" href="{{ url_for('reservas.lista', estado='pendiente') }}" style="text-decoration:none">
+    <small>Reservas por atender</small><b>{{ kpi.reservas_pend }}</b><span>solicitudes de docentes</span></a>
+</div>
+
+{% if kpi.olvidados %}
+<div class="flash error mt">Hay <b>{{ kpi.olvidados }}</b> registro(s) de días anteriores sin hora de salida.
+  <a href="{{ url_for('usos.lista') }}">Revisar en la bitácora</a>.</div>
+{% endif %}
+
+<h2 class="mt" style="margin-top:1.75rem">Estado en este momento</h2>
+{% include "_labs.html" %}
+
+<div class="grid g2 mt" style="margin-top:1.75rem">
+  <div class="tarjeta">
+    <h2>Clases de hoy según horario</h2>
+    <div class="tabla-wrap"><table>
+      <thead><tr><th>Hora</th><th>Lab.</th><th>Materia</th><th>Docente</th><th>Estado</th></tr></thead>
+      <tbody>
+      {% for c in agenda %}
+        <tr>
+          <td class="mono">{{ c.hora_inicio|hora }}–{{ c.hora_fin|hora }}</td>
+          <td class="mono">{{ c.lab_codigo }}</td>
+          <td><b>{{ c.sigla }}</b> {{ c.paralelo }}</td>
+          <td>{{ c.docente }}</td>
+          <td>
+            {% if c.uso_id and c.hora_salida %}<span class="tag ok">Realizada</span>
+            {% elif c.uso_id %}<span class="tag aviso">En curso</span>
+            {% elif c.hora_fin < hora %}<span class="tag error">Sin registro</span>
+            {% else %}<span class="tag cancelada">Pendiente</span>{% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="vacio">No hay clases programadas para hoy.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  <div class="tarjeta">
+    <h2>Reservas aprobadas para hoy</h2>
+    <div class="tabla-wrap"><table>
+      <thead><tr><th>Hora</th><th>Lab.</th><th>Docente</th><th>Motivo</th></tr></thead>
+      <tbody>
+      {% for r in reservas_hoy %}
+        <tr><td class="mono">{{ r.hora_inicio|hora }}–{{ r.hora_fin|hora }}</td><td class="mono">{{ r.lab_codigo }}</td>
+            <td>{{ r.docente }}</td><td>{{ r.motivo }}</td></tr>
+      {% else %}
+        <tr><td colspan="4" class="vacio">Sin reservas para hoy.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}

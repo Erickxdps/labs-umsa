@@ -1,0 +1,28 @@
+{# Tarjetas de estado de los laboratorios (se reutiliza en el panel y en Laboratorios) #}
+<div class="labs">
+{% for l in labs %}
+  {% set clase = 'ocupado' if l.uso_id else ('mantenimiento' if l.estado == 'mantenimiento' else ('cerrado' if l.estado == 'cerrado' else '')) %}
+  <div class="lab {{ clase }}">
+    <div class="cod">{{ l.codigo }}</div>
+    <span class="estado tag {{ 'error' if l.uso_id else l.estado }}">{{ 'En uso' if l.uso_id else ('Libre' if l.estado == 'operativo' else l.estado|capitalize) }}</span>
+    <div class="nombre">{{ l.nombre }}{% if l.ubicacion %} · {{ l.ubicacion }}{% endif %}</div>
+    {% if l.uso_id %}
+      <div class="quien">
+        <b>{{ l.sigla or 'Uso eventual' }}</b> — {{ l.docente }}<br>
+        Desde las <span class="mono">{{ l.hora_ingreso|hora }}</span> · {{ l.nro_estudiantes }}{% if l.capacidad %} / {{ l.capacidad }}{% endif %} est.
+        {% if l.capacidad %}<div class="medidor"><i style="width: {{ [100, (100 * l.nro_estudiantes / l.capacidad)|round|int]|min }}%"></i></div>{% endif %}
+        {% if es_gestor() %}<a href="{{ url_for('usos.detalle', id=l.uso_id) }}">Ver registro →</a>{% endif %}
+      </div>
+    {% else %}
+      <div class="quien">{% if l.capacidad %}Capacidad {{ l.capacidad }}{% else %}Capacidad sin dato{% endif %}{% if l.nro_equipos is not none %} · {{ l.nro_equipos }} equipos{% endif %}
+        {% if l.estado == 'operativo' %}<br><a href="{{ url_for('usos.nuevo', lab=l.id) }}">Registrar uso →</a>{% endif %}
+      </div>
+    {% endif %}
+    {% if l.incidencias_abiertas %}
+      <div style="margin-top:.4rem"><a class="tag alta" href="{{ url_for('incidencias.lista', lab=l.id) }}">⚠ {{ l.incidencias_abiertas }} incidencia{{ 's' if l.incidencias_abiertas > 1 }}</a></div>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="tarjeta vacio">Aún no hay laboratorios registrados.</div>
+{% endfor %}
+</div>

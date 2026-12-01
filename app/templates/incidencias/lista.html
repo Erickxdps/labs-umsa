@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}Incidencias{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Incidencias</h1><p class="sub">Fallas de equipos, software, red e infraestructura reportadas por docentes y encargados.</p></div>
+  <div class="acciones"><a class="btn" href="{{ url_for('incidencias.nueva', lab=lab_id) }}">＋ Reportar incidencia</a></div>
+</div>
+<form class="filtros" method="get">
+  <div class="campo"><label>Estado</label>
+    <select name="estado" onchange="this.form.submit()">
+      {% for v, t in [('pendientes', 'Pendientes'), ('abierta', 'Abiertas'), ('en_proceso', 'En proceso'), ('resuelta', 'Resueltas'), ('todas', 'Todas')] %}
+        <option value="{{ v }}" {{ 'selected' if v == estado }}>{{ t }}</option>{% endfor %}
+    </select></div>
+  <div class="campo"><label>Laboratorio</label>
+    <select name="lab" onchange="this.form.submit()"><option value="">— Todos —</option>
+      {% for l in labs %}<option value="{{ l.id }}" {{ 'selected' if l.id == lab_id }}>{{ l.codigo }}</option>{% endfor %}
+    </select></div>
+</form>
+
+{% for i in incidencias %}
+<div class="tarjeta">
+  <div class="cabecera" style="margin-bottom:.5rem">
+    <div>
+      <span class="tag {{ i.prioridad }}">prioridad {{ i.prioridad }}</span>
+      <span class="tag {{ i.estado }}">{{ i.estado.replace('_', ' ') }}</span>
+      <b class="mono" style="margin-left:.4rem">{{ i.lab_codigo }}</b>{% if i.nro_equipo %} · equipo <b>{{ i.nro_equipo }}</b>{% endif %} · {{ i.tipo }}
+    </div>
+    <small class="sub">#{{ i.id }} · {{ i.fecha_reporte|fechahora }} · {{ i.reportado_nombre or '—' }}</small>
+  </div>
+  <p style="margin:.25rem 0 .75rem">{{ i.descripcion }}</p>
+  {% if i.solucion %}<p style="margin:0 0 .75rem"><b>Solución:</b> {{ i.solucion }} {% if i.fecha_resolucion %}<small class="sub">({{ i.fecha_resolucion|fechahora }})</small>{% endif %}</p>{% endif %}
+  {% if es_gestor() and i.estado != 'resuelta' %}
+  <form method="post" action="{{ url_for('incidencias.cambiar_estado', id=i.id) }}" class="filtros" style="margin:0">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="volver" value="{{ request.full_path }}">
+    <div class="campo"><label>Nuevo estado</label>
+      <select name="estado">
+        <option value="en_proceso" {{ 'selected' if i.estado == 'abierta' }}>En proceso</option>
+        <option value="resuelta" {{ 'selected' if i.estado == 'en_proceso' }}>Resuelta</option>
+        <option value="abierta">Abierta</option>
+      </select></div>
+    <div class="campo" style="flex:1;min-width:240px"><label>Solución / trabajo realizado</label><input type="text" name="solucion" maxlength="2000" placeholder="Obligatoria al resolver"></div>
+    <button class="btn sec">Actualizar</button>
+  </form>
+  {% endif %}
+</div>
+{% else %}
+<div class="tarjeta vacio">No hay incidencias con este filtro. 🎉</div>
+{% endfor %}
+{% endblock %}

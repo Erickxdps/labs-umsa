@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Materias{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Materias</h1><p class="sub">Asignaturas del plan de estudios agrupadas por semestre.</p></div>
+  <div class="acciones"><a class="btn" href="{{ url_for('catalogos.materia_form') }}">＋ Nueva materia</a></div>
+</div>
+<div class="tarjeta tabla-wrap">
+  <table>
+    <thead><tr><th>Semestre</th><th>Sigla</th><th>Nombre</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for semestre, grupo in materias|groupby('semestre', default=99) %}
+      {% for m in grupo %}
+      <tr>
+        <td>{% if loop.first %}<span class="tag">{{ (semestre|string + '.º sem.') if semestre != 99 else 'Sin semestre' }}</span>{% endif %}</td>
+        <td class="mono"><b>{{ m.sigla }}</b></td>
+        <td>{{ m.nombre }}</td>
+        <td>{% if m.activa %}<span class="tag ok">Activa</span>{% else %}<span class="tag cancelada">Inactiva</span>{% endif %}</td>
+        <td class="acciones">
+          <a class="btn sec chico" href="{{ url_for('catalogos.materia_form', id=m.id) }}">Editar</a>
+          {% if g.user.rol == 'admin' %}
+          <form method="post" action="{{ url_for('catalogos.materia_eliminar', id=m.id) }}" class="inline"
+                data-confirmar="¿Eliminar la materia {{ m.sigla }}? Solo es posible si no tiene registros.">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button class="btn peligro chico">Eliminar</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    {% else %}
+      <tr><td colspan="5" class="vacio">Aún no hay materias registradas.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

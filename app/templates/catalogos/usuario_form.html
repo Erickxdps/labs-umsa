@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titulo %}{{ 'Editar' if id else 'Nuevo' }} usuario{% endblock %}
+{% block contenido %}
+<h1>{{ 'Editar usuario' if id else 'Nuevo usuario' }}</h1>
+<p class="sub">Los cambios quedan registrados en la auditoría.</p>
+<form method="post" class="tarjeta form" style="max-width:640px">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="grid g2">
+    <div class="campo"><label for="username">Usuario</label>
+      <input type="text" id="username" name="username" value="{{ usr.username if usr else '' }}" maxlength="40" required>
+    </div>
+    <div class="campo"><label for="rol">Rol</label>
+      <select id="rol" name="rol">
+        {% for clave, etiqueta in ROLES.items() %}
+          <option value="{{ clave }}" {{ 'selected' if usr and usr.rol == clave }}>{{ etiqueta }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="campo"><label for="nombre">Nombre completo</label>
+    <input type="text" id="nombre" name="nombre" value="{{ usr.nombre if usr else '' }}" maxlength="120" required>
+  </div>
+  <div class="campo" id="campo-docente">
+    <label for="docente_id">Docente vinculado</label>
+    <select id="docente_id" name="docente_id">
+      <option value="">— Seleccione un docente —</option>
+      {% for d in docentes %}
+        <option value="{{ d.id }}" {{ 'selected' if usr and usr.docente_id and (usr.docente_id|string == d.id|string) }}>{{ d.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="campo"><label for="password">Contraseña</label>
+    <input type="password" id="password" name="password" minlength="8" {{ 'required' if not id }}>
+    <div class="ayuda">{{ 'Déjela vacía para no cambiarla' if id else 'Mínimo 8 caracteres' }}</div>
+  </div>
+  <label class="check">
+    <input type="checkbox" name="activo" value="1" {{ 'checked' if (not usr) or (usr.get('activo') in (true, 'on', '1')) }}>
+    Usuario activo
+  </label>
+  <div class="acciones">
+    <button class="btn">Guardar</button>
+    <a class="btn sec" href="{{ url_for('catalogos.usuarios') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const rol = document.getElementById('rol');
+  const campo = document.getElementById('campo-docente');
+  const selDoc = document.getElementById('docente_id');
+  function toggleDocente() {
+    const esDoc = rol.value === 'docente';
+    campo.style.display = esDoc ? '' : 'none';
+    selDoc.required = esDoc;
+  }
+  rol.addEventListener('change', toggleDocente);
+  toggleDocente();
+})();
+</script>
+{% endblock %}
