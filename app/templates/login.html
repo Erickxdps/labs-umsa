@@ -10,12 +10,17 @@
 </head>
 <body>
 <div class="login">
-  <section class="arte">
+  <section class="arte" style="--foto: url('{{ url_for('static', filename='img/monoblock.jpg') }}')">
+    <div class="institucion">
+      <img src="{{ url_for('static', filename='img/umsa-escudo.png') }}" alt="Escudo de la UMSA" width="44" height="89">
+      <div><b>Universidad Mayor de San Andrés</b><span>Facultad de Ciencias Puras y Naturales<br>Carrera de Informática</span></div>
+      <img src="{{ url_for('static', filename='img/fcpn-escudo.png') }}" alt="Escudo de la FCPN" width="58" height="56" class="fcpn">
+    </div>
     <div>
       <h1>¿Qué laboratorio está libre?</h1>
-      <p style="margin-top:.9rem">Registro de ingreso y salida de docentes, horario de cada sala, reservas e incidencias de equipos de la Carrera de Informática, UMSA.</p>
+      <p style="margin-top:.9rem">Registro de ingreso y salida de docentes, horario de cada sala, reservas e incidencias de equipos en los laboratorios del Monoblock Central.</p>
     </div>
-    {# Una sala vista desde arriba: tres filas de puestos, con un pasillo al medio #}
+    {# Una sala vista desde arriba: dos bloques de puestos con un pasillo al medio #}
     {% set ocupados = [3,4,5,6,9,14,15,16,17,18,19,20,27,28,29,30,38,39,40,41,42,43,44] %}
     <div class="sala" aria-hidden="true">
       {% for n in range(48) %}
@@ -23,6 +28,7 @@
         <i class="{{ 'on' if n in ocupados else 'lib' if n % 7 == 0 else '' }}" style="--d: {{ loop.index }}"></i>
       {% endfor %}
     </div>
+    <small class="credito">Foto: Monoblock Central UMSA, Julitatwa, CC BY-SA 4.0</small>
   </section>
   <section class="caja">
     <form method="post" class="form">

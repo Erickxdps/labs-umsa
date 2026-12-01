@@ -1,16 +1,13 @@
 {% extends "base.html" %}
 {% block titulo %}Mi panel{% endblock %}
 {% block contenido %}
-<div class="cabecera">
-  <div>
-    <h1>Hola, {{ g.user.nombre.split(' ')[0] }}</h1>
-    <p class="sub">{{ DIAS[momento.isoweekday() - 1] if momento.isoweekday() < 7 else 'Domingo' }} {{ momento|fecha }}, <span class="mono">{{ momento.strftime('%H:%M') }}</span></p>
-  </div>
+{% from "_portada.html" import portada with context %}
+{% call portada('Hola, ' ~ g.user.nombre.split(' ')[0 if g.user.nombre.split(' ')[0][-1] != '.' else 1]) %}
   <div class="acciones">
     <a class="btn sec" href="{{ url_for('usos.nuevo') }}">Registrar uso eventual</a>
     <a class="btn sec" href="{{ url_for('reservas.nueva') }}">Solicitar reserva</a>
   </div>
-</div>
+{% endcall %}
 
 {% for u in abiertos %}
 <div class="tarjeta clase-ahora" style="margin-bottom:1rem">

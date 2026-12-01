@@ -16,6 +16,11 @@ def inicio():
     ctx = {"momento": momento}
 
     ctx["labs"] = query("SELECT * FROM v_estado_laboratorios ORDER BY codigo")
+    # Gestión activa y semana de clases en curso (para la portada del panel)
+    ctx["gestion"] = query("SELECT * FROM gestion WHERE activa", one=True)
+    if ctx["gestion"] and ctx["gestion"]["fecha_inicio"] <= hoy <= ctx["gestion"]["fecha_fin"]:
+        ctx["semana"] = (hoy - ctx["gestion"]["fecha_inicio"]).days // 7 + 1
+        ctx["semanas"] = (ctx["gestion"]["fecha_fin"] - ctx["gestion"]["fecha_inicio"]).days // 7 + 1
 
     if g.user["rol"] == "docente":
         doc = g.user["docente_id"]

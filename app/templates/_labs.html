@@ -6,7 +6,7 @@
   <div class="lab {{ clase }}">
     <div class="cod">{{ l.codigo }}</div>
     <span class="estado tag {{ 'aviso' if l.uso_id else l.estado }}">{{ 'En uso' if l.uso_id else ('Libre' if l.estado == 'operativo' else l.estado|capitalize) }}</span>
-    <div class="nombre">{{ l.nombre }}{% if l.ubicacion and l.ubicacion not in l.nombre %}, {{ l.ubicacion }}{% endif %}</div>
+    {% if l.nombre != l.codigo or l.ubicacion %}<div class="nombre">{{ l.nombre if l.nombre != l.codigo }}{% if l.ubicacion and l.ubicacion not in l.nombre %}{{ ', ' if l.nombre != l.codigo }}{{ l.ubicacion }}{% endif %}</div>{% endif %}
 
     {% if l.capacidad %}
       {% set ocupados = (l.nro_estudiantes or 0) if l.uso_id else 0 %}

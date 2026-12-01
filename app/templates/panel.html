@@ -1,16 +1,13 @@
 {% extends "base.html" %}
 {% block titulo %}Panel{% endblock %}
 {% block contenido %}
-<div class="cabecera">
-  <div>
-    <h1>Panel de laboratorios</h1>
-    <p class="sub">{{ DIAS[momento.isoweekday() - 1] if momento.isoweekday() < 7 else 'Domingo' }} {{ momento|fecha }}, <span class="mono">{{ momento.strftime('%H:%M') }}</span></p>
-  </div>
+{% from "_portada.html" import portada with context %}
+{% call portada('Panel de laboratorios') %}
   <div class="acciones">
     <a class="btn" href="{{ url_for('usos.nuevo') }}">＋ Registrar uso</a>
     <a class="btn sec" href="{{ url_for('reservas.nueva') }}">Nueva reserva</a>
   </div>
-</div>
+{% endcall %}
 
 <div class="grid g4">
   <div class="kpi"><small>Usos hoy</small><b>{{ kpi.usos_hoy }}</b><span>{{ kpi.en_curso }} en curso ahora</span></div>

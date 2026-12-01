@@ -13,8 +13,9 @@
 <div class="layout">
   <aside class="lateral" id="lateral">
     <div class="marca">
+      <img src="{{ url_for('static', filename='img/umsa-escudo.png') }}" alt="Escudo UMSA" width="22" height="45">
       <div><b>Laboratorios</b>
-      <span>Informática UMSA</span></div>
+      <span>Carrera de Informática, UMSA</span></div>
     </div>
     <nav>
       <a href="{{ url_for('panel.inicio') }}" class="{{ 'activo' if ep == 'panel.inicio' }}"><span class="icono">◧</span> Panel</a>

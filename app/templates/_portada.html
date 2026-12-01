@@ -1,0 +1,14 @@
+{% macro portada(titulo) %}
+<header class="portada" style="--foto: url('{{ url_for('static', filename='img/edificio-informatica.jpg') }}')">
+  <div class="portada-texto">
+    <h1>{{ titulo }}</h1>
+    <p class="sub">{{ DIAS[momento.isoweekday() - 1] if momento.isoweekday() < 7 else 'Domingo' }} {{ momento|fecha }}, <span class="mono">{{ momento.strftime('%H:%M') }}</span></p>
+    {% if gestion %}
+    <p class="gestion"><span>Gestión <b>{{ gestion.nombre }}</b>{% if semana %}, semana {{ semana }} de {{ semanas }}{% else %}, fuera del periodo de clases{% endif %}</span>
+      {% if semana %}<span class="avance" role="img" aria-label="Semana {{ semana }} de {{ semanas }}"><i style="width: {{ (100 * semana / semanas)|round|int }}%"></i></span>{% endif %}</p>
+    {% endif %}
+    {{ caller() }}
+  </div>
+  <div class="portada-foto" role="img" aria-label="Edificio de la Carrera de Informática, UMSA"></div>
+</header>
+{% endmacro %}
