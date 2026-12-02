@@ -82,7 +82,7 @@ sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$DB'" | g
 paso "Código de la aplicación en $APP"
 id labsapp >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin labsapp
 rsync -a --delete --exclude .venv --exclude .env --exclude .pgdata --exclude .git \
-      --exclude investigacion --exclude __pycache__ "$ORIGEN/" "$APP/"
+      --exclude investigacion --exclude __pycache__ --exclude cuentas_docentes.csv "$ORIGEN/" "$APP/"
 python3 -m venv "$APP/.venv"
 "$APP/.venv/bin/pip" install -q --upgrade pip
 "$APP/.venv/bin/pip" install -q -r "$APP/requirements.txt"
