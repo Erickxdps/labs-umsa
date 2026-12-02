@@ -8,7 +8,8 @@
 #
 #  Variables opcionales:
 #      IP_PERMITIDA=200.87.x.x   abre PostgreSQL (5432) SOLO para esa IP (pgAdmin/DBeaver)
-#      DOMINIO=midominio.com     nombre para nginx (por defecto responde a cualquier host)
+#      DOMINIO=midominio.com     nombre para nginx; si se indica, además obtiene un certificado
+#                                HTTPS gratuito de Let's Encrypt (certbot) y redirige http -> https
 #  Es idempotente: se puede volver a ejecutar para actualizar.
 # =====================================================================
 set -euo pipefail
@@ -27,7 +28,7 @@ paso() { echo -e "\n\033[1;34m==> $*\033[0m"; }
 paso "Zona horaria de Bolivia"
 timedatectl set-timezone America/La_Paz
 
-paso "Memoria swap de 1 GB (la VM B1s / e2-micro solo tiene 1 GB de RAM)"
+paso "Memoria swap de 1 GB (la VM de 1 GB de RAM)"
 if ! swapon --show | grep -q /swapfile; then
   fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
   grep -q /swapfile /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
@@ -116,7 +117,7 @@ systemctl restart $SERVICIO
 paso "nginx como proxy inverso (puerto 80)"
 cat > /etc/nginx/sites-available/$SERVICIO <<EOF
 server {
-    listen 80 default_server;
+    listen 80$([ "$DOMINIO" = "_" ] && echo " default_server");
     server_name $DOMINIO;
     client_max_body_size 2m;
 
@@ -131,8 +132,33 @@ server {
 }
 EOF
 ln -sf /etc/nginx/sites-available/$SERVICIO /etc/nginx/sites-enabled/$SERVICIO
+if [ "$DOMINIO" != "_" ]; then
+  # Quien entre por la IP u otro nombre termina en el dominio
+  cat > /etc/nginx/sites-available/$SERVICIO-ip <<EOF
+server {
+    listen 80 default_server;
+    server_name _;
+    return 301 https://$DOMINIO\$request_uri;
+}
+EOF
+  ln -sf /etc/nginx/sites-available/$SERVICIO-ip /etc/nginx/sites-enabled/$SERVICIO-ip
+else
+  rm -f /etc/nginx/sites-enabled/$SERVICIO-ip
+fi
 rm -f /etc/nginx/sites-enabled/default
 nginx -t -q && systemctl reload nginx
+
+if [ "$DOMINIO" != "_" ]; then
+  paso "HTTPS con Let's Encrypt para $DOMINIO"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot python3-certbot-nginx >/dev/null
+  ufw allow 443/tcp >/dev/null
+  # Reinstala el certificado en la configuración recién escrita (se renueva solo con certbot.timer)
+  certbot --nginx -d "$DOMINIO" --non-interactive --agree-tos --register-unsafely-without-email \
+          --redirect --keep-until-expiring
+  # Con HTTPS, la cookie de sesión solo viaja cifrada
+  sed -i 's/^SESSION_COOKIE_SECURE=.*/SESSION_COOKIE_SECURE=1/' $APP/.env
+  systemctl restart $SERVICIO
+fi
 
 paso "Respaldo diario de la base (03:00, se guardan 14 días)"
 install -d -o postgres -m 700 /var/backups/labs-umsa
@@ -147,8 +173,8 @@ if [ -n "$IP_PERMITIDA" ]; then ufw allow from "$IP_PERMITIDA" to any port 5432 
 ufw --force enable >/dev/null
 
 sleep 2
-if curl -fsS -o /dev/null http://127.0.0.1/login; then
-  echo -e "\n\033[1;32mListo.\033[0m Sistema disponible en http://$(curl -fsS --max-time 5 https://ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')/"
+if curl -fsS -o /dev/null http://127.0.0.1:8000/login; then
+  echo -e "\n\033[1;32mListo.\033[0m Sistema disponible en $([ "$DOMINIO" != "_" ] && echo "https://$DOMINIO" || echo "http://$(curl -fsS --max-time 5 https://ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')")/"
 else
   echo "La aplicación no respondió; revise: journalctl -u $SERVICIO -n 50"; exit 1
 fi

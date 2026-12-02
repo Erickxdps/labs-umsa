@@ -279,6 +279,26 @@ Estos pasos se realizan **una sola vez** después de la primera instalación, de
 
 ---
 
+## 6 bis. Nombre de dominio gratuito y HTTPS
+
+En lugar de entrar por la IP, Azure da gratis un nombre del tipo `<etiqueta>.<región>.cloudapp.azure.com`. El sistema desplegado usa **https://labs-umsa.chilecentral.cloudapp.azure.com**.
+
+1. Asigne el nombre a la IP pública (por defecto la etiqueta es `labs-umsa`; cámbiela con `ETIQUETA=otro-nombre`):
+
+   ```bash
+   ./deploy/azure_crear_vm.sh dominio
+   ```
+
+2. Reinstale indicando ese nombre en `DOMINIO`. El instalador obtiene un certificado gratuito de **Let's Encrypt** con `certbot`, abre el puerto 443 en `ufw`, redirige todo el tráfico `http` (incluida la IP) hacia `https://` y activa `SESSION_COOKIE_SECURE=1` para que la cookie de sesión solo viaje cifrada:
+
+   ```bash
+   DOMINIO=labs-umsa.chilecentral.cloudapp.azure.com ./deploy/azure_crear_vm.sh subir
+   ```
+
+   El script `crear` ya abre los puertos 80 y 443 en el grupo de seguridad de red. El certificado dura 90 días y se renueva solo con `certbot.timer`. En cada actualización posterior use el mismo comando con `DOMINIO=...`; si lo omite, nginx vuelve a servir solo por `http`.
+
+---
+
 ## 7. Cómo mostrar al docente que PostgreSQL corre dentro de la VM
 
 ### Método 1: Verificación directa por SSH (recomendado)

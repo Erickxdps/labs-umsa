@@ -189,9 +189,11 @@ pytest
 
 ## Despliegue en la nube
 
+El sistema está desplegado en **https://labs-umsa.chilecentral.cloudapp.azure.com** (HTTPS con Let's Encrypt).
+
 La carpeta `deploy/` automatiza el despliegue completo en una máquina virtual **Standard_B2ats_v2** (2 vCPU, 1 GB de RAM) de **Azure for Students** en la región `chilecentral` (Santiago de Chile), con Ubuntu 24.04 LTS y disco Premium SSD de 64 GB. El tamaño y el disco están incluidos en los servicios gratuitos de la suscripción de estudiante:
 
-- [`deploy/azure_crear_vm.sh`](deploy/azure_crear_vm.sh): crea el grupo de recursos, la VM y abre el puerto 80 (`crear`), empaqueta y despliega el proyecto (`subir`), abre PostgreSQL solo para su IP (`abrir-postgres`) y gestiona la VM (`encender`, `apagar`, `estado`, `ssh`, `borrar`).
+- [`deploy/azure_crear_vm.sh`](deploy/azure_crear_vm.sh): asigna un nombre gratuito `*.cloudapp.azure.com` (`dominio`), crea el grupo de recursos, la VM y abre el puerto 80 (`crear`), empaqueta y despliega el proyecto (`subir`), abre PostgreSQL solo para su IP (`abrir-postgres`) y gestiona la VM (`encender`, `apagar`, `estado`, `ssh`, `borrar`).
 - [`deploy/gcp_crear_vm.sh`](deploy/gcp_crear_vm.sh): alternativa equivalente para una VM e2-micro de Google Cloud.
 - [`deploy/instalar_vm.sh`](deploy/instalar_vm.sh): instalación idempotente dentro de la VM — zona horaria `America/La_Paz`, 1 GB de swap, PostgreSQL 16 ajustado a 1 GB de RAM (solo `localhost` por defecto), credenciales aleatorias en `/opt/labs-umsa/.env`, servicio `systemd` con Waitress en `127.0.0.1:8000`, `nginx` en el puerto 80, respaldo diario con `pg_dump -Fc` a las 03:00 (retención de 14 días) y cortafuegos `ufw`.
 - **Control de costos:** Azure for Students no pide tarjeta; solo la IP pública estática descuenta unos centavos del crédito de 100 USD. Apague la VM cuando no se utilice (`./deploy/azure_crear_vm.sh apagar`, que la desasigna); la IP no cambia al volver a encenderla.
