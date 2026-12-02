@@ -61,6 +61,15 @@
   // Confirmación para acciones destructivas
   document.querySelectorAll('form[data-confirmar]').forEach(f =>
     f.addEventListener('submit', e => { if (!confirm(f.dataset.confirmar)) e.preventDefault(); }));
+  // En celular cada fila se muestra como tarjeta: cada celda lleva el nombre de su columna
+  document.querySelectorAll('table').forEach(t => {
+    const cols = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    if (!cols.length) return;
+    t.classList.add('apilable');
+    t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => {
+      if (cols[i] && !td.hasAttribute('colspan')) td.dataset.col = cols[i];
+    }));
+  });
 </script>
 {% block scripts %}{% endblock %}
 </body>

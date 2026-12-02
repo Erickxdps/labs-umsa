@@ -53,6 +53,9 @@ def create_app(config: dict | None = None) -> Flask:
         return {"csrf_token": csrf_token, "ROLES": ROLES, "DIAS": DIAS,
                 "es_gestor": es_gestor, "hoy": db.ahora().date()}
 
+    # Un dato vacío (NULL en la base) nunca se muestra como "None"
+    app.jinja_env.finalize = lambda v: "" if v is None else v
+
     @app.template_filter("hora")
     def f_hora(v):
         return v.strftime("%H:%M") if isinstance(v, (time, datetime)) else (v or "—")

@@ -19,10 +19,10 @@
     <tbody>
     {% for d in docentes %}
       <tr>
-        <td class="mono">{{ d.ci }}</td>
+        <td class="mono">{{ d.ci or "—" }}</td>
         <td><b>{{ d.apellidos }}</b>, {{ d.nombres }}</td>
         <td>{% if d.categoria %}<span class="tag">{{ d.categoria|capitalize }}</span>{% else %}—{% endif %}</td>
-        <td>{{ d.email }}{% if d.telefono %}<br><span class="sub">{{ d.telefono }}</span>{% endif %}</td>
+        <td>{{ d.email or ("" if d.telefono else "—") }}{% if d.telefono %}<br><span class="sub">{{ d.telefono }}</span>{% endif %}</td>
         <td class="mono">{{ d.username or '—' }}</td>
         <td class="num"><a href="{{ url_for('horarios.ver', docente=d.id) }}">{{ d.clases_semana }}</a></td>
         <td>{% if d.activo %}<span class="tag ok">Activo</span>{% else %}<span class="tag cancelada">Inactivo</span>{% endif %}</td>
