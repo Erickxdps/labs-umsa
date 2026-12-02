@@ -52,7 +52,7 @@ flowchart LR
 - **Capa de presentación (`app/templates/`, `app/static/css/app.css`):** plantillas Jinja2 renderizadas en servidor con hoja de estilos propia, soporte para impresión (`window.print()`) y diseño adaptable móvil.
 - **Capa de aplicación (`app/`):** construida con la fábrica `create_app()` en `app/__init__.py`. Agrupa las rutas en ocho *Blueprints* (`auth`, `panel`, `catalogos`, `horarios`, `usos`, `reservas`, `incidencias` y `reportes`). En `app/formularios.py` se validan tipos, rangos y obligatoriedad para ofrecer mensajes claros antes de llegar a la base de datos.
 - **Gestión de conexiones y transacciones (`app/db.py`):** abre a lo sumo una conexión por petición HTTP (almacenada en `flask.g` con `row_factory=dict_row`). Al finalizar la petición (`teardown_appcontext`), confirma la transacción si no hubo excepciones no controladas o la revierte en caso contrario. Las escrituras mediante `execute()` se envuelven en un `SAVEPOINT` (`with db.transaction():`) para que un error controlado del motor (por ejemplo, un choque de horario) no invalide la transacción de la petición.
-- **Capa de persistencia (`db/`):** servidor PostgreSQL (en ejecución local o en una máquina virtual Ubuntu 24.04 LTS en Google Cloud), donde residen la definición de tablas, índices, restricciones de exclusión, triggers, vistas y funciones SQL/PLpgSQL.
+- **Capa de persistencia (`db/`):** servidor PostgreSQL (en ejecución local o en una máquina virtual Ubuntu 24.04 LTS en Azure), donde residen la definición de tablas, índices, restricciones de exclusión, triggers, vistas y funciones SQL/PLpgSQL.
 
 ---
 
@@ -426,29 +426,32 @@ El sistema ya no incluye datos de demostración ni la opción `--demo` en `scrip
 
 En desarrollo o demostración local, `./iniciar.sh` inicia el clúster local de PostgreSQL en `.pgdata` (puerto `5433`) si existe y se encuentra detenido, y levanta el servidor WSGI Waitress escuchando en **`http://127.0.0.1:5080`** (configurable mediante la variable de entorno `PUERTO`). El puerto `5060` fue descartado porque navegadores basados en Chromium (Chrome y Microsoft Edge) lo bloquean por política de puertos restringidos.
 
-### Despliegue en Google Cloud (`deploy/gcp_crear_vm.sh` y `deploy/instalar_vm.sh`)
+### Despliegue en Azure for Students (`deploy/azure_crear_vm.sh` y `deploy/instalar_vm.sh`)
 
-La carpeta `deploy/` automatiza el aprovisionamiento y la configuración de una máquina virtual **e2-micro** dentro del nivel gratuito (*Always Free*) de Google Cloud Platform.
+La carpeta `deploy/` automatiza el aprovisionamiento y la configuración de la máquina virtual donde corren PostgreSQL y la aplicación. El despliegue vigente está en **Azure for Students**: VM `vm-labs-umsa`, grupo de recursos `rg-labs-umsa`, región `chilecentral` (la más cercana a Bolivia entre las que permite la política de la suscripción), tamaño `Standard_B2ats_v2` (2 vCPU, 1 GB de RAM), Ubuntu 24.04 LTS, disco Premium SSD de 64 GB e IP pública `Standard` estática. Se eligió `Standard_B2ats_v2` porque `Standard_B1s` figura como `NotAvailableForSubscription` en esa región; ambos tamaños forman parte de los servicios gratuitos de la suscripción.
 
-#### 1. Gestión de la VM desde el equipo local (`deploy/gcp_crear_vm.sh`)
+#### 1. Gestión de la VM desde el equipo local (`deploy/azure_crear_vm.sh`)
 
-Opera sobre el proyecto `proyecto-iam-515722`, zona `us-central1-a` e instancia `vm-labs-umsa` (valores sobrescribibles mediante `PROYECTO`, `ZONA` y `VM`), creando una VM `e2-micro` con sistema operativo `ubuntu-2404-lts-amd64` (`ubuntu-os-cloud`), disco `pd-standard` de `30 GB` y etiqueta de red `labs-web`.
+Usa Azure CLI (`az`) con la sesión iniciada; los valores se pueden sobrescribir con `REGION`, `GRUPO`, `VM` y `TAMANO`.
 
 | Comando | Acción |
 | :--- | :--- |
-| `./deploy/gcp_crear_vm.sh crear` | Habilita `compute.googleapis.com`, crea la instancia `e2-micro` y la regla de cortafuegos `labs-permitir-http` (`tcp:80`). |
-| `./deploy/gcp_crear_vm.sh subir` | Empaqueta el proyecto (excluyendo `.venv`, `.pgdata`, `.env`, `.git`, `__pycache__` e `investigacion`), lo transfiere por `scp` y ejecuta `sudo bash ~/labs-umsa/deploy/instalar_vm.sh` dentro de la VM. |
-| `./deploy/gcp_crear_vm.sh abrir-postgres` | Consulta la IP pública actual (`https://ifconfig.me`) y crea o actualiza la regla de cortafuegos `labs-postgres-mi-ip` permitiendo `tcp:5432` exclusivamente desde esa IP (`/32`). |
-| `./deploy/gcp_crear_vm.sh encender` | Inicia la máquina virtual. |
-| `./deploy/gcp_crear_vm.sh apagar` | Detiene la máquina virtual. |
-| `./deploy/gcp_crear_vm.sh estado` | Muestra nombre, estado y dirección IP externa (`natIP`) de la VM. |
-| `./deploy/gcp_crear_vm.sh ssh` | Abre una sesión SSH contra la VM. |
+| `./deploy/azure_crear_vm.sh crear` | Crea el grupo de recursos y la VM (`az vm create` con claves SSH, NSG `vm-labs-umsa-nsg`) y abre el puerto `80` en el NSG. |
+| `./deploy/azure_crear_vm.sh subir` | Empaqueta el proyecto (excluyendo `.venv`, `.pgdata`, `.env`, `.git`, `__pycache__`, `investigacion` y `cuentas_docentes.csv`), lo copia por `scp` y ejecuta `sudo bash ~/labs-umsa/deploy/instalar_vm.sh` dentro de la VM. |
+| `./deploy/azure_crear_vm.sh abrir-postgres` | Consulta la IP pública actual (`https://ifconfig.me`) y crea en el NSG la regla `postgres-mi-ip`, que permite `tcp:5432` solo desde esa IP (`/32`). |
+| `./deploy/azure_crear_vm.sh encender` | Inicia la VM. |
+| `./deploy/azure_crear_vm.sh apagar` | Desasigna la VM (`az vm deallocate`): deja de consumir cómputo. |
+| `./deploy/azure_crear_vm.sh estado` | Muestra nombre, estado e IP pública. |
+| `./deploy/azure_crear_vm.sh ssh` | Abre una sesión SSH (`azureuser`). |
+| `./deploy/azure_crear_vm.sh borrar` | Elimina el grupo de recursos completo (pide confirmación). |
+
+Como alternativa se conserva `deploy/gcp_crear_vm.sh`, con los mismos subcomandos (sin `borrar`), para una VM `e2-micro` de Google Cloud.
 
 #### 2. Instalación idempotente en la VM (`deploy/instalar_vm.sh`)
 
 Puede ejecutarse repetidas veces para actualizar el código sin perder datos ni credenciales:
 
-- **Sistema y memoria:** configura la zona horaria `America/La_Paz` y crea un archivo *swap* permanente de `1 GB` (`/swapfile` registrado en `/etc/fstab`) para complementar el `1 GB` de RAM de la instancia `e2-micro`.
+- **Sistema y memoria:** configura la zona horaria `America/La_Paz` y crea un archivo *swap* permanente de `1 GB` (`/swapfile` registrado en `/etc/fstab`) para complementar el `1 GB` de RAM de la VM.
 - **PostgreSQL ajustado a 1 GB de RAM:** escribe `conf.d/labs-umsa.conf` con `shared_buffers = 128MB`, `work_mem = 4MB`, `maintenance_work_mem = 64MB`, `effective_cache_size = 512MB`, `max_connections = 40`, `timezone = 'America/La_Paz'` y `log_timezone = 'America/La_Paz'`.
 - **Acceso a PostgreSQL:** por defecto `listen_addresses = 'localhost'`. Únicamente si se pasa `IP_PERMITIDA`, habilita `listen_addresses = '*'`, agrega la regla `hostssl labs_umsa labs_app <IP_PERMITIDA>/32 scram-sha-256` en `pg_hba.conf` y permite el puerto `5432/tcp` en `ufw` solo desde esa IP.
 - **Credenciales y esquema:** si `/opt/labs-umsa/.env` no existe, genera contraseñas aleatorias (`openssl rand`) para el rol `labs_app` y para `SECRET_KEY`, guarda el archivo con permisos `600`, crea la base `labs_umsa` y aplica el esquema de forma idempotente con `scripts/init_db.py`.
@@ -459,7 +462,7 @@ Puede ejecutarse repetidas veces para actualizar el código sin perder datos ni 
 
 #### 3. Consideraciones de costo
 
-La instancia `e2-micro` con disco `pd-standard` de 30 GB en `us-central1` entra en el nivel gratuito de Google Cloud. No obstante, la dirección IP externa puede generar cargos de centavos por hora mientras la VM permanece encendida; por ello se recomienda detenerla cuando no esté en uso (`./deploy/gcp_crear_vm.sh apagar`) y configurar en la consola de facturación una alerta de presupuesto de `1 USD`.
+Azure for Students otorga 100 USD de crédito sin tarjeta; si el crédito se agotara, los recursos se detienen y no se cobra nada. La VM `Standard_B2ats_v2` (750 h/mes) y el disco P6 de 64 GB están dentro de los servicios gratuitos; la IP pública `Standard` descuenta unos centavos del crédito. Se recomienda apagar la VM con `./deploy/azure_crear_vm.sh apagar` cuando no se use; al ser estática, la IP no cambia al encenderla de nuevo.
 
 ---
 
@@ -544,7 +547,8 @@ labs-umsa/
 │   └── datos_reales/
 │       └── ssa_horarios_2026.txt    # Horarios reales extraídos del SSA de Informática UMSA
 ├── deploy/
-│   ├── gcp_crear_vm.sh              # Aprovisionamiento y operación de la VM e2-micro en Google Cloud
+│   ├── azure_crear_vm.sh            # Aprovisionamiento y operación de la VM en Azure for Students
+│   ├── gcp_crear_vm.sh              # Alternativa: VM e2-micro en Google Cloud
 │   └── instalar_vm.sh               # Instalación idempotente en Ubuntu 24.04 (PostgreSQL, systemd, nginx, cron, ufw)
 ├── docs/
 │   ├── DOCUMENTACION_TECNICA.md     # Este documento

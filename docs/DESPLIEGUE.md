@@ -1,176 +1,212 @@
-# Guía de Despliegue en Google Cloud — Sistema de Control de Uso de Laboratorios
+# Guía de Despliegue en Azure for Students — Sistema de Control de Uso de Laboratorios
 
-Esta guía explica paso a paso cómo desplegar el **Sistema de Control de Uso de Laboratorios — Informática UMSA** en una máquina virtual (VM) gratuita de **Google Cloud Platform (GCP)** desde **Linux Mint**, pensada para personas sin experiencia previa en administración de servidores en la nube.
+Esta guía explica paso a paso cómo desplegar el **Sistema de Control de Uso de Laboratorios — Informática UMSA** en una máquina virtual (VM) de **Microsoft Azure for Students** desde **Linux Mint 22** (basado en Ubuntu 24.04 `noble`), pensada para personas sin experiencia previa en administración de servidores en la nube.
 
 ---
 
-## 1. Qué se va a desplegar y consideraciones de costo
+## 1. Por qué Azure for Students y qué se va a desplegar
+
+**Azure for Students** es la opción principal recomendada para este proyecto por las siguientes razones:
+
+- **100 USD de crédito gratuito** (vigentes durante 12 meses), activables con su **correo institucional** universitario.
+- **No requiere tarjeta de crédito ni débito** para registrarse ni para crear recursos.
+- **Sin cobros sorpresa:** si el crédito llegara a agotarse, los servicios simplemente se detienen y **no se realiza ningún cobro**.
 
 El despliegue utiliza dos scripts incluidos en la carpeta `deploy/` del repositorio:
 
-- **`deploy/gcp_crear_vm.sh`** (se ejecuta en su computadora local): crea la máquina virtual en Google Cloud, configura las reglas de cortafuegos, sube el proyecto y permite encender, apagar o conectarse por SSH a la VM.
+- **`deploy/azure_crear_vm.sh`** (se ejecuta en su computadora local): crea el grupo de recursos y la máquina virtual en Azure, abre el puerto HTTP, sube el proyecto y permite encender, apagar, consultar el estado, conectarse por SSH o eliminar todo el entorno.
 - **`deploy/instalar_vm.sh`** (se ejecuta automáticamente dentro de la VM): instala y configura el entorno completo en Ubuntu 24.04 LTS.
 
 ### Componentes que quedan instalados dentro de la VM
 
 | Componente | Detalle de configuración |
 | :--- | :--- |
-| **Sistema operativo** | Ubuntu 24.04 LTS (`ubuntu-2404-lts-amd64`), zona horaria `America/La_Paz` |
-| **Memoria swap** | Archivo `/swapfile` de 1 GB (complementa el 1 GB de RAM de la instancia `e2-micro`) |
-| **Base de datos** | PostgreSQL (paquete `postgresql` y `postgresql-contrib`), base `labs_umsa`, rol `labs_app` con contraseña aleatoria guardada en `/opt/labs-umsa/.env`, ajustado para 1 GB de RAM (`shared_buffers = 128MB`, `work_mem = 4MB`, `maintenance_work_mem = 64MB`, `effective_cache_size = 512MB`, `max_connections = 40`, `timezone = 'America/La_Paz'`). Por defecto solo escucha en `localhost`. |
+| **Sistema operativo** | Ubuntu 24.04 LTS (`Ubuntu2404`), zona horaria `America/La_Paz` |
+| **Memoria swap** | Archivo `/swapfile` de 1 GB (complementa el 1 GB de RAM de la instancia `Standard_B2ats_v2`) |
+| **Base de datos** | PostgreSQL (paquetes `postgresql` y `postgresql-contrib`), base `labs_umsa`, rol `labs_app` con contraseña aleatoria guardada en `/opt/labs-umsa/.env`, ajustado para 1 GB de RAM (`shared_buffers = 128MB`, `work_mem = 4MB`, `maintenance_work_mem = 64MB`, `effective_cache_size = 512MB`, `max_connections = 40`, `timezone = 'America/La_Paz'`). Por defecto solo escucha en `localhost`. |
 | **Aplicación web** | Código instalado en `/opt/labs-umsa` con entorno virtual `/opt/labs-umsa/.venv`, ejecutado bajo el usuario de sistema `labsapp` mediante `waitress-serve` en `127.0.0.1:8000` (4 hilos) y gestionado por el servicio `systemd` `labs-umsa`. |
 | **Servidor web** | `nginx` como proxy inverso en el puerto `80` (`/etc/nginx/sites-available/labs-umsa`), sirviendo archivos estáticos desde `/opt/labs-umsa/app/static/` y reenviando las peticiones a `127.0.0.1:8000`. |
 | **Respaldos automáticos** | Tarea programada en `/etc/cron.d/labs-umsa-respaldo` que ejecuta `pg_dump -Fc` todos los días a las **03:00** en `/var/backups/labs-umsa/` y conserva los últimos **14 días**. |
 | **Cortafuegos local (`ufw`)** | Permite `OpenSSH` y el puerto `80/tcp` (y `5432/tcp` únicamente si usted autoriza una IP específica). |
 
-### Condiciones del nivel gratuito (*Always Free*) y control de gastos
+### Parámetros de la VM para cuidar su crédito
 
-Para mantenerse dentro del nivel gratuito de Google Cloud, el script `deploy/gcp_crear_vm.sh` crea la instancia con estos parámetros:
+El script `deploy/azure_crear_vm.sh` crea la instancia con una configuración pensada para prácticamente no consumir sus 100 USD de crédito:
 
-- **Tipo de máquina:** `e2-micro` (una sola instancia).
-- **Zona:** `us-central1-a` (región `us-central1`, válida junto con `us-east1` y `us-west1`).
-- **Disco de arranque:** `pd-standard` de `30 GB`.
+- **Tamaño de VM:** `Standard_B2ats_v2` (2 vCPU, 1 GB de RAM; en `chilecentral` la `Standard_B1s` figura como no disponible para la suscripción), con **750 horas/mes incluidas** en los servicios gratuitos de Azure.
+- **Disco del sistema:** Premium SSD (`Premium_LRS`) de **64 GB (P6)**, incluido en los servicios gratuitos.
+- **IP pública:** SKU `Standard` **estática**. Descuenta apenas unos centavos del crédito y **NO cambia al apagar y encender la VM**.
 
-> **Importante sobre costos:** Aunque la instancia `e2-micro` y el disco estándar de 30 GB entran en el nivel gratuito, **la dirección IP pública externa puede generar un cobro de unos pocos centavos por hora mientras la VM permanece encendida**. Para evitar gastos innecesarios, configure la alerta de presupuesto de 1 USD (sección 3) y apague la VM siempre que no la esté utilizando (sección 11).
-
----
-
-## 2. Crear cuenta y proyecto en Google Cloud
-
-Si ya dispone de una cuenta y un proyecto en Google Cloud con facturación habilitada, puede pasar a la sección 3.
-
-1. Abra su navegador e ingrese a [https://console.cloud.google.com](https://console.cloud.google.com).
-2. Inicie sesión con su cuenta de Google y acepte los términos del servicio.
-3. Si es su primera vez, Google Cloud le solicitará configurar una **cuenta de facturación** (tarjeta de débito o crédito). Este requisito es necesario para habilitar Compute Engine, incluso al usar el nivel gratuito.
-4. En la barra superior, haga clic en el selector de proyectos y seleccione **Proyecto nuevo (New Project)**:
-   - Asigne un nombre descriptivo (por ejemplo, `Labs UMSA`).
-   - Anote el **ID del proyecto** que genera Google Cloud (por ejemplo, `proyecto-iam-515722`).
-   - Haga clic en **Crear**.
-5. Seleccione el proyecto recién creado en la barra superior y verifique en el menú **Facturación (Billing)** que esté vinculado a su cuenta de facturación.
-
-> El script `deploy/gcp_crear_vm.sh` utiliza por defecto el ID de proyecto `proyecto-iam-515722`. Si su proyecto tiene un ID diferente, deberá indicarlo al ejecutar los comandos anteponiendo `PROYECTO=su-id-de-proyecto` (como se muestra en la sección 6).
+> **Importante:** Apague siempre la VM con `./deploy/azure_crear_vm.sh apagar` cuando no la esté utilizando. Ese comando **desasigna** la máquina virtual (`az vm deallocate`) para dejar de consumir horas de cómputo; apagarla solo desde dentro de Linux (por ejemplo con `sudo poweroff`) mantiene los recursos asignados y sigue descontando cómputo.
 
 ---
 
-## 3. Crear una alerta de presupuesto de 1 USD
+## 2. Activar Azure for Students
 
-Antes de crear la máquina virtual, configure una alerta para recibir un aviso por correo si llegara a producirse algún cargo mínimo:
+Si ya tiene activa su suscripción **Azure for Students**, puede pasar directamente a la sección 3.
 
-1. En la consola web de Google Cloud ([https://console.cloud.google.com](https://console.cloud.google.com)), abra el menú lateral izquierdo y seleccione **Facturación (Billing)**.
-2. En el menú de la izquierda de Facturación, haga clic en **Presupuestos y alertas (Budgets & alerts)**.
-3. Haga clic en **Crear presupuesto (Create budget)**.
-4. En **Alcance (Scope)**:
-   - Escriba un nombre, por ejemplo: `Alerta labs-umsa 1 USD`.
-   - En **Proyectos**, seleccione su proyecto (o todos los proyectos).
-   - En **Servicios**, deje seleccionados todos los servicios.
-   - Haga clic en **Siguiente**.
-5. En **Importe (Amount)**:
-   - En **Tipo de presupuesto**, elija **Importe especificado (Specified amount)**.
-   - En **Importe objetivo**, ingrese **`1`** (1 USD mensual).
-   - Haga clic en **Siguiente**.
-6. En **Acciones (Actions)**:
-   - Verifique los umbrales de alerta (por defecto 50 %, 90 % y 100 % del presupuesto).
-   - Marque la opción para enviar alertas por correo electrónico a los administradores y usuarios de facturación.
-7. Haga clic en **Finalizar (Finish)**.
-
-> **Nota:** La alerta de presupuesto envía notificaciones por correo electrónico, pero **no apaga la máquina virtual automáticamente**. Recuerde apagarla manualmente al terminar sus pruebas o presentaciones.
+1. Abra su navegador e ingrese a la página oficial de [Azure for Students](https://azure.microsoft.com/free/students).
+2. Haga clic en **Activar ahora** (*Activate now* / *Start Free*).
+3. Inicie sesión con su **cuenta de Microsoft** (por ejemplo, Outlook o Hotmail). Si no tiene una, puede crearla en ese momento.
+4. En la pantalla de verificación académica, confirme su condición de estudiante:
+   - Ingrese su **correo institucional** de la universidad y siga el enlace o código de verificación enviado a esa dirección.
+   - *Alternativa:* si el dominio de su correo institucional no es reconocido automáticamente, puede verificar su estado iniciando sesión con **GitHub Education** (si ya cuenta con el *GitHub Student Developer Pack*) o adjuntando un comprobante académico vigente según las opciones que muestre el formulario.
+5. Complete sus datos de perfil (nombre y número de teléfono para verificación por SMS o llamada), acepte los términos de la suscripción y envíe el formulario.
+6. Una vez aprobada la verificación, se creará automáticamente su suscripción **Azure for Students** con 100 USD de crédito sin necesidad de ingresar ninguna tarjeta.
 
 ---
 
-## 4. Instalar Google Cloud CLI (`gcloud`) en Linux Mint
+## 3. Instalar Azure CLI (`az`) en Linux Mint 22
 
-Abra una terminal en su computadora con Linux Mint y ejecute los siguientes comandos para instalar la herramienta oficial `gcloud`:
+Abra una terminal en su computadora con **Linux Mint 22** (basado en Ubuntu 24.04 `noble`) y siga el método oficial de Microsoft para instalar la herramienta `az`:
 
-1. **Instalar paquetes necesarios para repositorios HTTPS:**
+1. **Actualizar índices e instalar paquetes necesarios:**
 
    ```bash
    sudo apt-get update
-   sudo apt-get install -y apt-transport-https ca-certificates gnupg curl
+   sudo apt-get install -y apt-transport-https ca-certificates curl gnupg lsb-release
    ```
 
-2. **Importar la clave pública oficial de Google Cloud:**
+2. **Descargar e instalar la clave de firma oficial de Microsoft:**
 
    ```bash
-   curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | \
-     sudo gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg
+   sudo mkdir -p /etc/apt/keyrings
+   curl -sLS https://packages.microsoft.com/keys/microsoft.asc | \
+     gpg --dearmor | sudo tee /etc/apt/keyrings/microsoft.gpg > /dev/null
+   sudo chmod go+r /etc/apt/keyrings/microsoft.gpg
    ```
 
-3. **Agregar el repositorio de Google Cloud CLI:**
+3. **Agregar el repositorio oficial de Azure CLI para Ubuntu 24.04 (`noble`):**
+
+   > **Nota para Linux Mint 22:** En Linux Mint, el comando `lsb_release -cs` devuelve el nombre en clave de Mint y no el de Ubuntu. Como Linux Mint 22 se basa en Ubuntu 24.04, se indica directamente `Suites: noble`:
 
    ```bash
-   echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | \
-     sudo tee /etc/apt/sources.list.d/google-cloud-sdk.list
+   echo "Types: deb
+   URIs: https://packages.microsoft.com/repos/azure-cli/
+   Suites: noble
+   Components: main
+   Architectures: $(dpkg --print-architecture)
+   Signed-by: /etc/apt/keyrings/microsoft.gpg" | \
+     sudo tee /etc/apt/sources.list.d/azure-cli.sources
    ```
 
-4. **Actualizar índices e instalar `google-cloud-cli`:**
+4. **Actualizar índices e instalar `azure-cli`:**
 
    ```bash
    sudo apt-get update
-   sudo apt-get install -y google-cloud-cli
+   sudo apt-get install -y azure-cli
    ```
 
 5. **Verificar la instalación:**
 
    ```bash
-   gcloud --version
+   az --version
    ```
 
 ---
 
-## 5. Iniciar sesión con `gcloud auth login`
+## 4. Iniciar sesión con `az login` y seleccionar la suscripción
 
-Para que los scripts puedan crear y administrar la VM en su cuenta, inicie sesión desde la terminal:
+Para que el script pueda crear y administrar la VM en su cuenta, inicie sesión desde la terminal:
 
 ```bash
-gcloud auth login
+az login
 ```
 
-Se abrirá una ventana en su navegador web solicitando que elija su cuenta de Google y otorgue permisos a **Google Cloud SDK**. Una vez aceptado, la terminal confirmará que la sesión quedó activa.
+Se abrirá una ventana en su navegador web solicitando que elija la cuenta de Microsoft donde activó **Azure for Students**. Una vez completado el inicio de sesión, vuelva a la terminal.
 
-Si desea confirmar la cuenta conectada, ejecute:
+Si tiene **varias cuentas o suscripciones** asociadas en Azure, verifique cuál está seleccionada por defecto:
 
 ```bash
-gcloud auth list
+az account list -o table
+```
+
+Si la columna `IsDefault` no marca como `True` a **Azure for Students**, selecciónela explícitamente con:
+
+```bash
+az account set --subscription "Azure for Students"
 ```
 
 ---
 
-## 6. Crear la VM y subir la aplicación
+## 5. Crear la VM y subir la aplicación
 
 Ubíquese en la carpeta raíz del proyecto `labs-umsa` en su computadora local.
 
-> Si su proyecto en Google Cloud tiene un ID distinto a `proyecto-iam-515722`, anteponga `PROYECTO=su-id-de-proyecto` a cada comando (por ejemplo: `PROYECTO=mi-proyecto-123 ./deploy/gcp_crear_vm.sh crear`). También puede sobreescribir `ZONA` (por defecto `us-central1-a`) y `VM` (por defecto `vm-labs-umsa`).
+### Subcomandos y variables del script `deploy/azure_crear_vm.sh`
 
-### Paso 6.1: Crear la máquina virtual y la regla de firewall HTTP
+El script admite los siguientes subcomandos:
+
+| Subcomando | Qué hace |
+| :--- | :--- |
+| `crear` | Crea el grupo de recursos, la VM Ubuntu 24.04, el disco, la IP pública Standard estática, el NSG y abre el puerto `80`. |
+| `subir` | Empaqueta el proyecto local, lo copia por `scp` a la VM y ejecuta `deploy/instalar_vm.sh`. Sirve tanto para la instalación inicial como para actualizar. |
+| `estado` | Muestra el nombre de la VM, su estado de energía (`VM running` / `VM deallocated`) y su IP pública. |
+| `encender` | Enciende la VM (`az vm start`) y muestra la URL `http://<IP>/`. |
+| `apagar` | Desasigna la VM (`az vm deallocate`) para dejar de consumir horas de cómputo. |
+| `ssh` | Abre una sesión SSH en la VM como usuario `azureuser`. |
+| `abrir-postgres` | Crea una regla en el NSG para permitir el puerto `5432` únicamente desde su IP pública actual (para pgAdmin/DBeaver). |
+| `borrar` | Elimina el grupo de recursos completo (`az group delete`), incluyendo VM, disco, IP y reglas de red (pide confirmación). |
+
+También puede personalizar el despliegue anteponiendo cualquiera de estas variables opcionales:
+
+| Variable | Valor por defecto | Descripción |
+| :--- | :--- | :--- |
+| `REGION` | `chilecentral` | Región de Azure donde se crea el grupo de recursos y la VM (se usa en `crear`). |
+| `GRUPO` | `rg-labs-umsa` | Nombre del grupo de recursos de Azure. |
+| `VM` | `vm-labs-umsa` | Nombre de la máquina virtual (el NSG toma el nombre `${VM}-nsg`). |
+| `TAMANO` | `Standard_B2ats_v2` | Tamaño de la máquina virtual (se usa en `crear`). |
+
+> Si cambia `GRUPO` o `VM`, deberá anteponer esas mismas variables en los comandos posteriores (`subir`, `estado`, `ssh`, `apagar`, etc.).
+
+### Paso 5.1: Crear la máquina virtual y abrir el puerto HTTP
 
 ```bash
-./deploy/gcp_crear_vm.sh crear
+./deploy/azure_crear_vm.sh crear
 ```
 
-Este comando realiza las siguientes acciones en Google Cloud:
+Este comando realiza las siguientes acciones en Azure:
 
-1. Habilita la API de Compute Engine (`compute.googleapis.com`).
-2. Crea la instancia `vm-labs-umsa` de tipo `e2-micro` en `us-central1-a`, con Ubuntu 24.04 LTS, disco `pd-standard` de 30 GB y la etiqueta de red `labs-web`.
-3. Crea la regla de cortafuegos `labs-permitir-http` que permite tráfico entrante por el puerto `tcp:80` hacia instancias con la etiqueta `labs-web`.
+1. Crea el grupo de recursos `rg-labs-umsa` en la región `chilecentral` (Santiago de Chile, la más cercana a Bolivia).
+2. Crea la VM `vm-labs-umsa` (`Ubuntu2404`, tamaño `Standard_B2ats_v2`, usuario `azureuser`, generando llaves SSH si aún no existen en su equipo), con disco `Premium_LRS` de 64 GB, IP pública `Standard` estática y grupo de seguridad de red `vm-labs-umsa-nsg`.
+3. Abre el puerto `80` (prioridad `900`) para acceso web HTTP.
 
-Espere unos segundos a que termine y aparezca el mensaje `VM creada. Ahora: ./deploy/gcp_crear_vm.sh subir`.
+Al finalizar verá un mensaje similar a: `VM creada en http://<IP>/ (aún vacía). Ahora: ./deploy/azure_crear_vm.sh subir`.
 
-### Paso 6.2: Subir el proyecto e instalar todos los servicios
+#### Si falla la creación por política de región o falta de capacidad
+
+En suscripciones de **Azure for Students**, Microsoft restringe las regiones disponibles según el momento y la cuenta:
+
+- **Error `RequestDisallowedByPolicy` (región no permitida en su suscripción):** pruebe crear la VM en otra región, consulte las permitidas con `az policy assignment list --query "[].parameters" -o json` (en Azure for Students suelen ser pocas, por ejemplo `westus2` o `canadacentral`):
+
+  ```bash
+  REGION=westus2 ./deploy/azure_crear_vm.sh crear
+  ```
+
+- **Error por falta de capacidad o tamaño no disponible (`SkuNotAvailable`, `NotAvailableForSubscription`):** pruebe otro tamaño de la serie B, por ejemplo `Standard_B1s` o `Standard_B2als_v2`:
+
+  ```bash
+  TAMANO=Standard_B1s ./deploy/azure_crear_vm.sh crear
+  ```
+
+  *(Puede combinar ambas variables en un mismo comando si hace falta, por ejemplo: `REGION=westus2 TAMANO=Standard_B2ats_v2 ./deploy/azure_crear_vm.sh crear`.)*
+
+### Paso 5.2: Subir el proyecto e instalar todos los servicios
 
 ```bash
-./deploy/gcp_crear_vm.sh subir
+./deploy/azure_crear_vm.sh subir
 ```
 
 Este comando:
 
-1. Empaqueta el proyecto local en `/tmp/labs-umsa.tgz` excluyendo archivos locales o temporales (`.venv`, `.pgdata`, `.env`, `.git`, `__pycache__` e `investigacion`).
-2. Transfiere el paquete a la VM con `gcloud compute scp`.
+1. Empaqueta el proyecto local en `/tmp/labs-umsa.tgz` excluyendo archivos locales o temporales (`.venv`, `.pgdata`, `.env`, `.git`, `__pycache__`, `investigacion` y `cuentas_docentes.csv`).
+2. Transfiere el paquete a la VM con `scp` como `azureuser`.
 3. Se conecta por SSH, descomprime el código en `~/labs-umsa` y ejecuta `sudo bash ~/labs-umsa/deploy/instalar_vm.sh`.
 
 La primera ejecución tarda unos minutos mientras se instalan PostgreSQL, Python, `nginx` y las dependencias de `requirements.txt`. Al concluir correctamente, verá un mensaje similar a:
 
 ```text
-Listo. Sistema disponible en http://<IP_EXTERNA>/
+Listo. Sistema disponible en http://<IP>/
 
 Siguientes pasos (una sola vez):
   1) Crear el administrador:
@@ -181,22 +217,22 @@ Siguientes pasos (una sola vez):
            --gestion-anterior "I/2026" --inicio-anterior AAAA-MM-DD --fin-anterior AAAA-MM-DD
 ```
 
-Para consultar en cualquier momento el estado y la dirección IP pública externa (`natIP`) de su VM, ejecute:
+Para consultar en cualquier momento el estado y la dirección IP pública de su VM, ejecute:
 
 ```bash
-./deploy/gcp_crear_vm.sh estado
+./deploy/azure_crear_vm.sh estado
 ```
 
 ---
 
-## 7. Crear el usuario administrador y cargar los datos reales en la VM
+## 6. Crear el usuario administrador y cargar los datos reales en la VM
 
 Estos pasos se realizan **una sola vez** después de la primera instalación, dentro de la máquina virtual.
 
 1. **Conéctese por SSH a la VM:**
 
    ```bash
-   ./deploy/gcp_crear_vm.sh ssh
+   ./deploy/azure_crear_vm.sh ssh
    ```
 
 2. **Cree la cuenta de administrador (`admin`):**
@@ -239,18 +275,18 @@ Estos pasos se realizan **una sola vez** después de la primera instalación, de
    exit
    ```
 
-5. **Verifique el acceso web:** abra `http://<IP_EXTERNA>/` en su navegador e inicie sesión con el usuario `admin` y la contraseña que definió.
+5. **Verifique el acceso web:** abra `http://<IP>/` en su navegador e inicie sesión con el usuario `admin` y la contraseña que definió.
 
 ---
 
-## 8. Cómo mostrar al docente que PostgreSQL corre dentro de la VM
+## 7. Cómo mostrar al docente que PostgreSQL corre dentro de la VM
 
 ### Método 1: Verificación directa por SSH (recomendado)
 
 1. Conéctese a la máquina virtual desde su terminal local:
 
    ```bash
-   ./deploy/gcp_crear_vm.sh ssh
+   ./deploy/azure_crear_vm.sh ssh
    ```
 
 2. Muestre que el servicio de PostgreSQL está activo y ejecutándose dentro de la VM:
@@ -290,18 +326,18 @@ Estos pasos se realizan **una sola vez** después de la primera instalación, de
 
 Por seguridad, PostgreSQL solo acepta conexiones locales (`listen_addresses = 'localhost'`) y el puerto `5432` está cerrado hacia internet. Si necesita conectarse desde **DBeaver** o **pgAdmin** en su computadora durante una defensa o demostración:
 
-1. **Abra el puerto `5432` en Google Cloud solo para su IP pública actual** (desde su computadora local):
+1. **Abra el puerto `5432` en Azure solo para su IP pública actual** (desde su computadora local):
 
    ```bash
-   ./deploy/gcp_crear_vm.sh abrir-postgres
+   ./deploy/azure_crear_vm.sh abrir-postgres
    ```
 
-   El script detecta su IP pública actual mediante `https://ifconfig.me`, crea o actualiza la regla de firewall `labs-postgres-mi-ip` para `tcp:5432` restringida a `<SU_IP>/32`, e imprime el comando exacto que debe ejecutar a continuación.
+   El script detecta su IP pública actual mediante `https://ifconfig.me`, crea la regla `postgres-mi-ip` en el grupo de seguridad de red `vm-labs-umsa-nsg` para el puerto `5432` restringida a `<SU_IP>/32`, e imprime el comando exacto que debe ejecutar a continuación.
 
 2. **Reaplique la configuración en la VM autorizando únicamente esa IP:**
 
    ```bash
-   IP_PERMITIDA=<SU_IP> ./deploy/gcp_crear_vm.sh subir
+   IP_PERMITIDA=<SU_IP> ./deploy/azure_crear_vm.sh subir
    ```
 
    Esto ajusta `listen_addresses = '*'` en `labs-umsa.conf`, agrega la línea `hostssl labs_umsa labs_app <SU_IP>/32 scram-sha-256` en `pg_hba.conf` y habilita el puerto `5432/tcp` en `ufw` únicamente desde `<SU_IP>`.
@@ -309,14 +345,14 @@ Por seguridad, PostgreSQL solo acepta conexiones locales (`listen_addresses = 'l
 3. **Obtenga la contraseña del usuario `labs_app` dentro de la VM:**
 
    ```bash
-   ./deploy/gcp_crear_vm.sh ssh
+   ./deploy/azure_crear_vm.sh ssh
    sudo cat /opt/labs-umsa/.env
    ```
 
    En la línea `DATABASE_URL=postgresql://labs_app:<CONTRASEÑA>@localhost:5432/labs_umsa`, copie el valor de `<CONTRASEÑA>`.
 
 4. **Configure la conexión en DBeaver (o pgAdmin):**
-   - **Servidor / Host:** IP pública externa de la VM (consulte con `./deploy/gcp_crear_vm.sh estado`).
+   - **Servidor / Host:** IP pública de la VM (consulte con `./deploy/azure_crear_vm.sh estado`).
    - **Puerto:** `5432`.
    - **Base de datos:** `labs_umsa`.
    - **Usuario:** `labs_app`.
@@ -328,21 +364,21 @@ Por seguridad, PostgreSQL solo acepta conexiones locales (`listen_addresses = 'l
    Ejecute nuevamente desde su computadora local (sin `IP_PERMITIDA`):
 
    ```bash
-   ./deploy/gcp_crear_vm.sh subir
+   ./deploy/azure_crear_vm.sh subir
    ```
 
    Esto devuelve `listen_addresses` a `localhost` y retira la regla `# labs-umsa remoto` de `pg_hba.conf`. Si desea además retirar las reglas de cortafuegos del puerto `5432`:
-   - En Google Cloud (desde su computadora local):
+   - En Azure (desde su computadora local):
 
      ```bash
-     gcloud --project=proyecto-iam-515722 compute firewall-rules delete labs-postgres-mi-ip
+     az network nsg rule delete -g rg-labs-umsa --nsg-name vm-labs-umsa-nsg -n postgres-mi-ip
      ```
 
    - En `ufw` (dentro de la VM): liste las reglas numeradas con `sudo ufw status numbered` y elimine la correspondiente al puerto `5432` con `sudo ufw delete <NUMERO>`.
 
 ---
 
-## 9. Respaldos y restauración con `pg_restore`
+## 8. Respaldos y restauración con `pg_restore`
 
 ### Respaldos automáticos diarios
 
@@ -391,12 +427,12 @@ Para restaurar la base `labs_umsa` a partir de un archivo `.dump` dentro de la V
 
 ---
 
-## 10. Actualizar la aplicación
+## 9. Actualizar la aplicación
 
 Cuando realice cambios en el código del proyecto en su computadora local y desee publicarlos en la VM, simplemente vuelva a ejecutar:
 
 ```bash
-./deploy/gcp_crear_vm.sh subir
+./deploy/azure_crear_vm.sh subir
 ```
 
 El proceso es **idempotente**:
@@ -409,37 +445,59 @@ El proceso es **idempotente**:
 
 ---
 
-## 11. Apagar y encender la VM para no generar gastos
+## 10. Apagar, encender y borrar la VM
 
-Para evitar cargos por el uso de la dirección IP externa cuando no esté usando el sistema, administre el estado de la VM desde su computadora local:
+Para no consumir horas de cómputo cuando no esté usando el sistema, administre el estado de la VM desde su computadora local:
 
-- **Apagar la VM:**
+- **Apagar la VM (desasignar):**
 
   ```bash
-  ./deploy/gcp_crear_vm.sh apagar
+  ./deploy/azure_crear_vm.sh apagar
   ```
+
+  Este comando ejecuta `az vm deallocate`, por lo que **no cobra cómputo** mientras la máquina permanezca apagada.
 
 - **Encender la VM:**
 
   ```bash
-  ./deploy/gcp_crear_vm.sh encender
+  ./deploy/azure_crear_vm.sh encender
   ```
 
-- **Consultar el estado y la IP pública actual:**
+- **Consultar el estado y la IP pública:**
 
   ```bash
-  ./deploy/gcp_crear_vm.sh estado
+  ./deploy/azure_crear_vm.sh estado
   ```
 
-> **Importante:** Al apagar y volver a encender una instancia sin IP estática, Google Cloud puede asignarle una **nueva dirección IP externa (`natIP`)**. Ejecute siempre `./deploy/gcp_crear_vm.sh estado` después de encender la VM para conocer la dirección `http://<IP_EXTERNA>/` vigente.
+- **Eliminar completamente todo el despliegue** (VM, disco, IP pública y reglas de red; solicita confirmación):
+
+  ```bash
+  ./deploy/azure_crear_vm.sh borrar
+  ```
+
+> **Nota sobre la dirección IP:** La IP pública `Standard` creada por el script en Azure es **estática**, por lo que **NO cambia al apagar y volver a encender la VM**. Siempre podrá acceder con la misma dirección `http://<IP>/`.
 
 ---
 
-## 12. Solución de problemas
+## 11. Solución de problemas
 
-La mayoría de los diagnósticos se realizan conectándose primero a la VM con `./deploy/gcp_crear_vm.sh ssh`.
+La mayoría de los diagnósticos dentro del servidor se realizan conectándose primero por SSH con `./deploy/azure_crear_vm.sh ssh`.
 
-### 1. La aplicación no responde o `nginx` devuelve `502 Bad Gateway`
+### 1. Error `RequestDisallowedByPolicy` o falta de capacidad al ejecutar `crear`
+
+- Si Azure rechaza la región por política de suscripción (`RequestDisallowedByPolicy`), ejecute `crear` indicando otra región:
+
+  ```bash
+  REGION=westus2 ./deploy/azure_crear_vm.sh crear
+  ```
+
+- Si no hay capacidad para `Standard_B2ats_v2` en esa región, pruebe con `Standard_B1s`:
+
+  ```bash
+  TAMANO=Standard_B1s ./deploy/azure_crear_vm.sh crear
+  ```
+
+### 2. La aplicación no responde o `nginx` devuelve `502 Bad Gateway`
 
 Revise el estado y los últimos registros del servicio `labs-umsa`:
 
@@ -467,7 +525,7 @@ curl -I http://127.0.0.1:8000/login
 curl -I http://127.0.0.1/login
 ```
 
-### 2. Errores en `nginx` o el sitio no carga en el puerto 80
+### 3. Errores en `nginx` o el sitio no carga en el puerto 80
 
 Verifique la sintaxis de configuración de `nginx`, su estado y sus registros de error:
 
@@ -479,7 +537,7 @@ sudo tail -n 50 /var/log/nginx/error.log
 
 Si todo está correcto dentro de la VM pero no logra entrar desde su navegador:
 
-- Confirme desde su computadora local que la VM esté en estado `RUNNING` y verifique su IP actual con `./deploy/gcp_crear_vm.sh estado`.
+- Confirme desde su computadora local que la VM esté en estado `VM running` y verifique su IP con `./deploy/azure_crear_vm.sh estado`.
 - Asegúrese de ingresar con **`http://`** y no `https://` (la configuración inicial atiende en el puerto `80`).
 - Verifique dentro de la VM que `ufw` tenga habilitado el puerto `80/tcp`:
 
@@ -487,13 +545,13 @@ Si todo está correcto dentro de la VM pero no logra entrar desde su navegador:
   sudo ufw status verbose
   ```
 
-### 3. DBeaver o pgAdmin no logra conectarse a PostgreSQL (puerto 5432)
+### 4. DBeaver o pgAdmin no logra conectarse a PostgreSQL (puerto 5432)
 
-- Verifique que ejecutó ambos pasos desde su computadora local: `./deploy/gcp_crear_vm.sh abrir-postgres` y luego `IP_PERMITIDA=<SU_IP> ./deploy/gcp_crear_vm.sh subir`.
+- Verifique que ejecutó ambos pasos desde su computadora local: `./deploy/azure_crear_vm.sh abrir-postgres` y luego `IP_PERMITIDA=<SU_IP> ./deploy/azure_crear_vm.sh subir`.
 - Confirme que su conexión en DBeaver/pgAdmin tenga **SSL habilitado** (requerido por la regla `hostssl` en `pg_hba.conf`).
 - Si reinició su router o cambió de red, su IP pública pudo haber cambiado; repita `abrir-postgres` y el comando `subir` con la nueva IP.
 
-### 4. Lentitud o falta de memoria en la instancia `e2-micro`
+### 5. Lentitud o falta de memoria en la instancia `Standard_B2ats_v2`
 
 Verifique el uso de RAM y de la memoria swap de 1 GB configurada por el instalador:
 
@@ -502,6 +560,18 @@ free -h
 swapon --show
 ```
 
-### 5. Error al crear la contraseña del administrador
+### 6. Error al crear la contraseña del administrador
 
 El script `scripts/init_db.py --admin` requiere una contraseña de **al menos 8 caracteres**. Si ingresa una más corta, el comando se cancela y deberá ejecutarlo nuevamente con una clave válida.
+
+---
+
+## 12. Alternativa: Google Cloud `e2-micro`
+
+Si prefiere desplegar en **Google Cloud Platform** en lugar de Azure for Students, el script **`deploy/gcp_crear_vm.sh`** sigue disponible en el repositorio y utiliza los mismos subcomandos (`crear`, `subir`, `estado`, `encender`, `apagar`, `ssh` y `abrir-postgres`; no tiene `borrar`) junto con el mismo instalador `deploy/instalar_vm.sh`.
+
+Tenga en cuenta que esta alternativa:
+
+- Requiere instalar **Google Cloud CLI (`gcloud`)** e iniciar sesión con `gcloud auth login`.
+- Exige configurar una **cuenta de facturación con tarjeta de débito o crédito** en Google Cloud, incluso para usar el nivel gratuito (*Always Free* `e2-micro` con disco `pd-standard` de 30 GB).
+- La dirección IP externa por defecto no es estática y puede cambiar al apagar y volver a encender la VM, por lo que deberá consultar `./deploy/gcp_crear_vm.sh estado` tras encenderla.

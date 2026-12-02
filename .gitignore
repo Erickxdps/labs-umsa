@@ -6,3 +6,4 @@ __pycache__/
 .pytest_cache/
 investigacion/
 cuentas_docentes.csv
+cuentas_vm.txt

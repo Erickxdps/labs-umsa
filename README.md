@@ -17,7 +17,7 @@ Aplicación web para registrar, controlar y auditar el uso de los laboratorios d
   <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 16">
   <img src="https://img.shields.io/badge/psycopg-3-336791" alt="psycopg 3">
   <img src="https://img.shields.io/badge/pruebas-71-2EA44F" alt="Pruebas 71">
-  <img src="https://img.shields.io/badge/despliegue-Google%20Cloud%20e2--micro-4285F4?logo=googlecloud&logoColor=white" alt="Despliegue Google Cloud e2-micro">
+  <img src="https://img.shields.io/badge/despliegue-Azure%20for%20Students-0078D4?logo=microsoftazure&logoColor=white" alt="Despliegue Azure for Students">
   <img src="https://img.shields.io/badge/imágenes-CC%20BY--SA%204.0-lightgrey" alt="Licencia de imágenes CC BY-SA 4.0">
 </p>
 
@@ -80,7 +80,7 @@ Las reglas críticas de integridad viven en PostgreSQL (`db/01_schema.sql` y `db
 ```mermaid
 flowchart LR
     U["Navegador web<br/>(Docente / Encargado / Admin)"]
-    subgraph VM["VM Ubuntu 24.04 LTS · Google Cloud e2-micro"]
+    subgraph VM["VM Ubuntu 24.04 LTS · Azure B1s"]
         N["nginx<br/>Proxy inverso (:80) + /static/"]
         W["Waitress + Flask 3.1<br/>127.0.0.1:8000 · psycopg 3"]
         PG[("PostgreSQL 16<br/>EXCLUDE/GiST · timerange<br/>Triggers · Auditoría JSONB<br/>Vistas · fn_cumplimiento")]
@@ -189,17 +189,18 @@ pytest
 
 ## Despliegue en la nube
 
-La carpeta `deploy/` automatiza el despliegue completo en una máquina virtual gratuita **e2-micro** de **Google Cloud** (Ubuntu 24.04 LTS, disco `pd-standard` de 30 GB, zona `us-central1-a`):
+La carpeta `deploy/` automatiza el despliegue completo en una máquina virtual **Standard_B2ats_v2** (2 vCPU, 1 GB de RAM) de **Azure for Students** en la región `chilecentral` (Santiago de Chile), con Ubuntu 24.04 LTS y disco Premium SSD de 64 GB. El tamaño y el disco están incluidos en los servicios gratuitos de la suscripción de estudiante:
 
-- [`deploy/gcp_crear_vm.sh`](deploy/gcp_crear_vm.sh): crea la VM y las reglas de firewall (`crear`), empaqueta y despliega el proyecto (`subir`), abre PostgreSQL temporalmente solo para su IP (`abrir-postgres`) y gestiona la VM (`encender`, `apagar`, `estado`, `ssh`).
+- [`deploy/azure_crear_vm.sh`](deploy/azure_crear_vm.sh): crea el grupo de recursos, la VM y abre el puerto 80 (`crear`), empaqueta y despliega el proyecto (`subir`), abre PostgreSQL solo para su IP (`abrir-postgres`) y gestiona la VM (`encender`, `apagar`, `estado`, `ssh`, `borrar`).
+- [`deploy/gcp_crear_vm.sh`](deploy/gcp_crear_vm.sh): alternativa equivalente para una VM e2-micro de Google Cloud.
 - [`deploy/instalar_vm.sh`](deploy/instalar_vm.sh): instalación idempotente dentro de la VM — zona horaria `America/La_Paz`, 1 GB de swap, PostgreSQL 16 ajustado a 1 GB de RAM (solo `localhost` por defecto), credenciales aleatorias en `/opt/labs-umsa/.env`, servicio `systemd` con Waitress en `127.0.0.1:8000`, `nginx` en el puerto 80, respaldo diario con `pg_dump -Fc` a las 03:00 (retención de 14 días) y cortafuegos `ufw`.
-- **Control de costos:** apague la VM cuando no se utilice (`./deploy/gcp_crear_vm.sh apagar`) y configure una alerta de presupuesto de **1 USD** para evitar cargos por IP pública externa.
+- **Control de costos:** Azure for Students no pide tarjeta; solo la IP pública estática descuenta unos centavos del crédito de 100 USD. Apague la VM cuando no se utilice (`./deploy/azure_crear_vm.sh apagar`, que la desasigna); la IP no cambia al volver a encenderla.
 
 Consulte el paso a paso completo en la [Guía de despliegue](docs/DESPLIEGUE.md).
 
 ## Documentación
 
-- [Guía de despliegue en Google Cloud](docs/DESPLIEGUE.md)
+- [Guía de despliegue en Azure for Students](docs/DESPLIEGUE.md)
 - [Documentación técnica](docs/DOCUMENTACION_TECNICA.md)
 - [Banco de preguntas y consultas SQL](docs/BANCO_DE_PREGUNTAS.md)
 
@@ -229,7 +230,8 @@ labs-umsa/
 │   └── datos_reales/
 │       └── ssa_horarios_2026.txt
 ├── deploy/
-│   ├── gcp_crear_vm.sh      # Creación y gestión de VM e2-micro en Google Cloud
+│   ├── azure_crear_vm.sh    # Creación y gestión de la VM en Azure for Students
+│   ├── gcp_crear_vm.sh      # Alternativa: VM e2-micro en Google Cloud
 │   └── instalar_vm.sh       # Instalación idempotente (PostgreSQL, Waitress, nginx, cron, ufw)
 ├── docs/
 │   ├── capturas/            # Capturas de pantalla (login, panel, horario, laboratorios)

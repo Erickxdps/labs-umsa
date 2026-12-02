@@ -27,7 +27,7 @@ paso() { echo -e "\n\033[1;34m==> $*\033[0m"; }
 paso "Zona horaria de Bolivia"
 timedatectl set-timezone America/La_Paz
 
-paso "Memoria swap de 1 GB (la e2-micro solo tiene 1 GB de RAM)"
+paso "Memoria swap de 1 GB (la VM B1s / e2-micro solo tiene 1 GB de RAM)"
 if ! swapon --show | grep -q /swapfile; then
   fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
   grep -q /swapfile /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
@@ -148,8 +148,7 @@ ufw --force enable >/dev/null
 
 sleep 2
 if curl -fsS -o /dev/null http://127.0.0.1/login; then
-  echo -e "\n\033[1;32mListo.\033[0m Sistema disponible en http://$(curl -fsS -H 'Metadata-Flavor: Google' \
-    http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip 2>/dev/null || hostname -I | awk '{print $1}')/"
+  echo -e "\n\033[1;32mListo.\033[0m Sistema disponible en http://$(curl -fsS --max-time 5 https://ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')/"
 else
   echo "La aplicación no respondió; revise: journalctl -u $SERVICIO -n 50"; exit 1
 fi
